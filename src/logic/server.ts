@@ -5,7 +5,7 @@
    Ids: the signed-in person is 'me' everywhere in the app. Other people are their account id; a business page
    is 'b_' + its id; a group chat is 'g_' + its conversation id. */
 import { RealtimeChannel } from '@supabase/supabase-js';
-import { supabase } from '../lib/supabase';
+import { isOurs, supabase } from '../lib/supabase';
 import { db, Booking, BizSample, Course, Mentorship, Msg, MyBiz, Notif, Opp, Person, Post, Review, Thread } from '../data/db';
 import { logoPic, net } from './pics';
 import { bump } from './live';
@@ -91,7 +91,8 @@ const initials = (n: string) =>
 const PALETTE = ['#f6ee5c', '#a9b6ff', '#7be0a7', '#f47b3b', '#f6a4b4', '#3d5af1'];
 const colorOf = (id: string) => PALETTE[(id || 'x').split('').reduce((a, c) => a + c.charCodeAt(0), 0) % PALETTE.length];
 export const facePic = (name: string, id: string) => logoPic(initials(name), colorOf(id), colorOf(id) === '#3d5af1' ? '#fff' : '#000');
-const pic = (url?: string | null) => (url ? 'uri:' + url : null);
+/** A picture from the server; one kept anywhere else is not shown. */
+const pic = (url?: string | null) => (isOurs(url) ? 'uri:' + url : null);
 
 /* ================================================================ people and business pages */
 export const PROFILE_COLS = 'id,name,avatar_url,city,bio,role,biz_only,intents,skills,skill_list,level,years,work_status,hire_status,area,experience,education,languages,services,verified,availability,created_at,lng,lat,followers,following,jobs_done,hires,rating,reviews,client_rating,client_reviews';
@@ -225,7 +226,7 @@ export function postFrom(r: any): Post {
   const myBiz = myBizOf(r.business_id);
   const author = r.business_id ? (mine ? 'me' : bizKey(r.business_id)) : L(r.author_id);
   const d = r.data || {};
-  const photos = (r.photos || []).map((u: string) => (u.startsWith('uri:') ? u : 'uri:' + u));
+  const photos = (r.photos || []).map((u: string) => pic(String(u).replace(/^uri:/, ''))).filter(Boolean) as string[];
   const po: Post = {
     ...d,
     id: r.id,
@@ -250,7 +251,8 @@ export function postFrom(r: any): Post {
   };
   if (r.kind === 'request') po.client = author;
   else po.by = author;
-  if (!po.src && photos[0] && r.kind !== 'request') po.src = photos[0];
+  // (never an address from the post's details, which its author writes)
+  po.src = r.kind !== 'request' ? photos[0] : undefined;
   // keep the offers already loaded for my own jobs
   const old = db.POSTS.find((x) => x.id === r.id);
   if ((old as any)?.tmp) (po as any).tmp = (old as any).tmp;
@@ -399,9 +401,9 @@ function msgFrom(m: any, conv: { kind: string }, others: any[]): Msg {
     case 'offer':
       return { ...base, k: 'offer', job: d.job, price: d.price, when: d.when, dur: d.dur, state: d.state, wk: (d.worker || 'sender') === 'sender' ? (mine ? 'me' : 'them') : mine ? 'them' : 'me' };
     case 'img':
-      return { ...base, k: 'img', src: d.url ? 'uri:' + d.url : undefined, name: d.path };
+      return { ...base, k: 'img', src: isOurs(d.url) ? 'uri:' + d.url : undefined, name: d.path };
     case 'file':
-      return { ...base, k: 'file', name: d.name || 'File', size: d.size || '', src: d.url, t: d.path };
+      return { ...base, k: 'file', name: d.name || 'File', size: d.size || '', src: isOurs(d.url) ? d.url : undefined, t: d.path };
     case 'loc':
       return { ...base, k: 'loc', t: who + (m.body || '📍 Location'), lat: d.lat, lng: d.lng };
     case 'deleted':

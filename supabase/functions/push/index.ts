@@ -105,7 +105,7 @@ Deno.serve(async (req) => {
   if (n.actor_id) {
     const { data: p } = await admin.from('profiles').select('name, avatar_url').eq('id', n.actor_id).maybeSingle();
     if (p?.name) name = p.name;
-    if (typeof p?.avatar_url === 'string' && p.avatar_url.startsWith('https://')) photo = p.avatar_url;
+    if (typeof p?.avatar_url === 'string' && p.avatar_url.startsWith(`${url}/storage/v1/object/public/`)) photo = p.avatar_url;
   }
 
   // calls: ring only while the call is still ringing

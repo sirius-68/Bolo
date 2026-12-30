@@ -3,7 +3,7 @@
    the parts that live on the server and pulls them back on log-in. Nothing here runs in demo mode. */
 import { AppState } from 'react-native';
 import { File, Paths } from 'expo-file-system';
-import { supabase } from '../lib/supabase';
+import { isOurs, supabase } from '../lib/supabase';
 import { setMonitorUser } from '../lib/monitor';
 import { checkRealtime, loadAll, resetSession, startRealtime, stopRealtime } from './server';
 import { db, MyBiz } from '../data/db';
@@ -170,7 +170,7 @@ export async function hasSession() {
 
 /* ---------------------------------------------------------------- pull: server → app */
 const city = (c?: string | null) => c || db.user.city;
-const pic = (url?: string | null) => (url ? 'uri:' + url : null);
+const pic = (url?: string | null) => (isOurs(url) ? 'uri:' + url : null);
 const plainObj = (x: any) => !!x && typeof x === 'object' && !Array.isArray(x);
 
 /** The account whose server profile has been read in this run of the app. Until then nothing is sent:

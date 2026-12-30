@@ -89,6 +89,7 @@ One-time: repo → Settings → Pages → **Source: GitHub Actions**. After that
 | 0006 calls | voice and video calls in 1-to-1 chats: ringing, accepted, ended, missed; the call log in the chat; rate limits |
 | 0007 push | every new notification row asks the `push` server function (through pg_net) to send a phone pop-up; the function's address and secret are set by the function at deploy |
 | 0008 privacy, feedback | `profiles.visible` (hidden profiles leave the people lists and share no position, but can still be opened by people who deal with them); `feedback` (messages to the bolo team from Settings → Help, readable by admins only, 5 an hour) |
+| 0028 security | the security review: 1-to-1 chats never get a third person, chat files and pictures only from our own storage, areas instead of exact places on bookings, private suspension notes, no listing of the photo folders, free agent tries that stay used, size limits (tests: `security.test.sql`) |
 
 ### Calls (Agora)
 Media goes through Agora. The `agora-token` server function gives a 2-hour pass for one call, only to its two people.
@@ -100,7 +101,7 @@ Set **secret** `FCM_SERVICE_ACCOUNT` to the whole service-account file (Firebase
 Pop-ups follow Settings → Notifications and muted chats (those rows are never made). Phones register at sign-in (`register_push_token`) and remove their token at sign-out; tokens Firebase reports as gone are deleted.
 
 ### Errors (Sentry)
-Set **secret** `SENTRY_AUTH_TOKEN` and **variables** `SENTRY_ORG`, `SENTRY_PROJECT`, `SENTRY_DSN`. Release builds report crashes; the **Sentry report** workflow (daily, or Run workflow) saves the latest issues to the branch `ci-logs/sentry-latest`.
+Set **secret** `SENTRY_AUTH_TOKEN` and **variables** `SENTRY_ORG`, `SENTRY_PROJECT`, `SENTRY_DSN`. Release builds report crashes; the **Sentry report** workflow (daily, or Run workflow) saves the latest issues to the branch `ci-logs/sentry-latest`, but only while this repository is private.
 
 ### How the app uses it
 - `src/logic/server.ts` loads everything for the signed-in account and keeps it live (Supabase realtime).
