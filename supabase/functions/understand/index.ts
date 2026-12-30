@@ -221,13 +221,14 @@ Deno.serve(async (req) => {
   const url = Deno.env.get('SUPABASE_URL');
   const service = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
   if (url && service) {
-    const ip = (req.headers.get('x-forwarded-for') || '').split(',')[0].trim() || 'unknown';
+    // (the address the network saw; the first entry of x-forwarded-for can be made up by the caller)
+    const ip = (req.headers.get('cf-connecting-ip') || (req.headers.get('x-forwarded-for') || '').split(',')[0]).trim() || 'unknown';
     const admin = createClient(url, service, { auth: { persistSession: false } });
-    const [mine, all] = await Promise.all([
-      admin.rpc('getit_hit', { p_key: `ai:${ip}`, p_max: 40, p_window: '1 hour' }),
-      admin.rpc('getit_hit', { p_key: 'ai:everyone', p_max: 5000, p_window: '1 day' }),
-    ]);
-    if (mine.data === false || all.data === false) return json({ error: 'busy' }, 429);
+    // one after the other: a connection over its own limit must not use up everyone's
+    const mine = await admin.rpc('getit_hit', { p_key: `ai:${ip}`, p_max: 40, p_window: '1 hour' });
+    if (mine.data === false) return json({ error: 'busy' }, 429);
+    const all = await admin.rpc('getit_hit', { p_key: 'ai:everyone', p_max: 5000, p_window: '1 day' });
+    if (all.data === false) return json({ error: 'busy' }, 429);
   }
 
   try {

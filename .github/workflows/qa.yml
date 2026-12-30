@@ -29,9 +29,10 @@ jobs:
       - name: Download APK
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          APK: ${{ inputs.apk }}
         run: |
           mkdir -p out
-          name="${{ inputs.apk }}"
+          name="$APK"
           if [ -z "$name" ]; then name=$(gh release view latest-build --json assets --jq '.assets | map(select(.name|endswith(".apk"))) | sort_by(.createdAt) | last | .name'); fi
           gh release download latest-build -p "$name" -D out
           ls -la out
@@ -49,7 +50,7 @@ jobs:
           distribution: temurin
           java-version: 17
       - name: Run flows on an emulator
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:
           api-level: 34
           arch: x86_64

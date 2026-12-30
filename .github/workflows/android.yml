@@ -70,7 +70,6 @@ jobs:
     name: Build APK
     runs-on: ubuntu-latest
     env:
-      RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}
       EAS_PROJECT_ID: ${{ vars.EAS_PROJECT_ID }}
       # Pushes build a quick arm64-only APK (every phone from the last ~8 years). Manual runs build all CPU types and run the emulator tour.
       FULL: ${{ github.event_name == 'workflow_dispatch' }}
@@ -168,12 +167,60 @@ jobs:
           done
           "$BT/aapt" dump resources phone/bolo.apk | grep -E "raw/bolo_ring|drawable/notification_icon:" | tee ci-out/ring-resources.txt
           grep -q "raw/bolo_ring" ci-out/ring-resources.txt || { echo "::error::The ringtone is missing from the app"; exit 1; }
+      - name: Hand over to signing
+        uses: actions/upload-artifact@v4
+        with:
+          name: bolo-unsigned
+          path: |
+            out/*.apk
+            phone/*.apk
+            rel/*.apk
+            android/app/debug.keystore
+          retention-days: 3
+      - name: Publish logs
+        if: always()
+        run: |
+          mkdir -p /tmp/pub && cp -r ci-out/. /tmp/pub/ 2>/dev/null || true
+          cp package.json /tmp/pub/ 2>/dev/null || true
+          cp package-lock.json /tmp/pub/ 2>/dev/null || true
+          cd /tmp/pub && git init -q && git checkout -q -b logs && git add -A
+          git -c user.name=ci -c user.email=ci@bolo.app commit -qm "logs ${{ github.run_id }}" || true
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" logs:refs/heads/ci-logs/build-${{ github.run_id }}
+
+  # The private key is only here: this job installs no packages and runs none of the app's build tools, so nothing
+  # that comes with a package can read it.
+  publish:
+    name: Sign and publish
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: bolo-unsigned
+          path: .
+      - name: Sign with getit's own key
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          RELEASE: ${{ github.event_name == 'workflow_dispatch' && inputs.release }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_B64" ]; then
+            # a release signed with the public debug key could be replaced by anyone's fake update
+            if [ "$RELEASE" = true ]; then echo "::error::No signing key: run scripts/new-signing-key.sh once (docs/SIGNING.md). Nothing was released."; exit 1; fi
+            echo "::warning::No signing key yet: this TEST build carries the public debug key"
+            exit 0
+          fi
+          bash scripts/sign-apk.sh android/app/debug.keystore out/*.apk phone/*.apk rel/*.apk
       - uses: actions/upload-artifact@v4
         with:
           name: bolo-apk
           path: out/*.apk
       - name: Publish build to the "latest-build" pre-release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           tag_name: latest-build
           name: Latest build (CI)
@@ -185,7 +232,7 @@ jobs:
       - name: Publish to the public download page
         # releases only: test builds talk to the staging server and must never reach people
         if: env.RELEASES_TOKEN != '' && github.event_name == 'workflow_dispatch' && inputs.release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           repository: ${{ vars.RELEASES_REPO || 'sirius-68/bolo-download' }}
           token: ${{ secrets.RELEASES_TOKEN }}
@@ -203,7 +250,7 @@ jobs:
             Build ${{ github.run_number }} · commit ${{ github.sha }}
       - name: Publish release
         if: github.event_name == 'workflow_dispatch' && inputs.release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           tag_name: v1.0.${{ github.run_number }}
           name: getit 1.0 (build ${{ github.run_number }})
@@ -211,19 +258,10 @@ jobs:
           body: |
             **Install on Android:** open this page in Chrome on your phone (signed in to GitHub), tap **bolo-${{ github.run_number }}-phone.apk** under Assets, then **Open → Install**.
             Use the **universal** file only if the phone version says "App not installed".
-      - name: Publish logs
-        if: always()
-        run: |
-          mkdir -p /tmp/pub && cp -r ci-out/. /tmp/pub/ 2>/dev/null || true
-          cp package.json /tmp/pub/ 2>/dev/null || true
-          cp package-lock.json /tmp/pub/ 2>/dev/null || true
-          cd /tmp/pub && git init -q && git checkout -q -b logs && git add -A
-          git -c user.name=ci -c user.email=ci@bolo.app commit -qm "logs ${{ github.run_id }}" || true
-          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" logs:refs/heads/ci-logs/build-${{ github.run_id }}
 
   qa:
     name: Emulator UI tour
-    needs: build
+    needs: publish
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 110
@@ -255,7 +293,7 @@ jobs:
           distribution: temurin
           java-version: 17
       - name: Run flows on an emulator
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         env:
           QA_EMAIL: ${{ secrets.QA_EMAIL }}
           QA_PASSWORD: ${{ secrets.QA_PASSWORD }}
