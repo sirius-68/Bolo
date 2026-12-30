@@ -436,6 +436,7 @@ async function show(view) {
   drawNav();
   drawBell();
   const main = document.querySelector('.main');
+  main.dataset.view = view; // some pages use a very wide window differently (style.css, "large screens")
   const title = document.querySelector('.top-title');
   main.replaceChildren(spinner());
   try {
@@ -479,8 +480,10 @@ function responsive(box, draw) {
   ro.observe(box);
   return box;
 }
+/** A chart in a wide box gets a little taller, so it doesn't look flattened. */
+const tall = (W, height) => (W > 760 ? Math.min(360, Math.round(W * 0.32)) : height);
 function niceMax(v) {
-  if (v <= 4) return 4;
+  if (v <= 20) return Math.max(4, Math.ceil(v / 4) * 4); // four whole steps
   const p = Math.pow(10, Math.floor(Math.log10(v)));
   for (const m of [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]) if (m * p >= v) return m * p;
   return 10 * p;
@@ -507,7 +510,7 @@ function lineChart({ labels, series, height = 240, label }) {
   const box = h('div', { class: 'chart', role: 'img', 'aria-label': label });
   const tip = h('div', { class: 'tip' });
   return responsive(box, (W) => {
-    const H = height, L = 36, R = 12, T = 14, B = 26;
+    const H = tall(W, height), L = 36, R = 12, T = 14, B = 26;
     const max = niceMax(Math.max(1, ...series.flatMap((x) => x.values)));
     const x = (i) => L + (labels.length < 2 ? 0 : (i * (W - L - R)) / (labels.length - 1));
     const y = (v) => T + (H - T - B) * (1 - v / max);
@@ -552,11 +555,11 @@ function lineChart({ labels, series, height = 240, label }) {
   });
 }
 /** Stacked bars per day; the last (today) is lit. series: [{ name, color, values }] */
-function barChart({ labels, series, height = 200, label }) {
+function barChart({ labels, series, height = 240, label }) {
   const box = h('div', { class: 'chart', role: 'img', 'aria-label': label });
   const tip = h('div', { class: 'tip' });
   return responsive(box, (W) => {
-    const H = height, L = 30, R = 8, T = 10, B = 24;
+    const H = tall(W, height), L = 30, R = 8, T = 10, B = 24;
     const totals = labels.map((_, i) => series.reduce((a, sr) => a + (sr.values[i] || 0), 0));
     const max = niceMax(Math.max(1, ...totals));
     const n = labels.length;
@@ -586,7 +589,7 @@ function barChart({ labels, series, height = 200, label }) {
       });
       g.addEventListener('mouseleave', () => tip.classList.remove('on'));
       svg.append(g);
-      if (i % step === 0 || i === n - 1) if (i === n - 1 || n - 1 - i >= step * 0.85) svg.append(s('text', { x: cx, y: H - 6, class: 'axis', 'text-anchor': 'middle' }, fmtDay(d)));
+      if (i % step === 0 || i === n - 1) if (i === n - 1 || n - 1 - i >= step * 0.85) svg.append(s('text', { x: i === n - 1 ? W - R : cx, y: H - 6, class: 'axis', 'text-anchor': i === n - 1 ? 'end' : 'middle' }, fmtDay(d)));
     });
     box.replaceChildren(svg, tip);
   });
@@ -700,26 +703,26 @@ PAGES.overview = async () => {
       h(
         'div',
         { class: 'grid-2-1 gap' },
-        h('section', { class: 'panel' }, h('div', { class: 'panel-head' }, h('div', {}, h('h3', {}, 'Growth and activity'), h('p', { class: 'tiny faint' }, 'Per day')), legend([['New accounts', COLORS.yellow], ['Active people', COLORS.lav]])), lineChart({ labels, series: [{ name: 'New accounts', color: COLORS.yellow, values: series('signups') }, { name: 'Active people', color: COLORS.lav, values: series('active') }], label: 'New accounts and active people per day' })),
-        h('section', { class: 'panel' }, h('div', { class: 'panel-head' }, h('h3', {}, 'Accounts')), donut({ items: [{ label: 'Workers', value: t.workers, color: COLORS.yellow }, { label: 'Hiring', value: t.hirers, color: COLORS.lav }], center: 'people', label: 'Kinds of accounts' }), h('p', { class: 'tiny faint' }, `${num(o.workers_open ?? 0)} of ${num(t.workers)} workers are available right now`)),
+        h('section', { class: 'panel p2 o1' }, h('div', { class: 'panel-head' }, h('div', {}, h('h3', {}, 'Growth and activity'), h('p', { class: 'tiny faint' }, 'Per day')), legend([['New accounts', COLORS.yellow], ['Active people', COLORS.lav]])), lineChart({ labels, series: [{ name: 'New accounts', color: COLORS.yellow, values: series('signups') }, { name: 'Active people', color: COLORS.lav, values: series('active') }], label: 'New accounts and active people per day' })),
+        h('section', { class: 'panel o3' }, h('div', { class: 'panel-head' }, h('h3', {}, 'Accounts')), donut({ items: [{ label: 'Workers', value: t.workers, color: COLORS.yellow }, { label: 'Hiring', value: t.hirers, color: COLORS.lav }], center: 'people', label: 'Kinds of accounts' }), h('p', { class: 'tiny faint' }, `${num(o.workers_open ?? 0)} of ${num(t.workers)} workers are available right now`)),
       ),
       h(
         'div',
         { class: 'grid-2-1 gap' },
-        h('section', { class: 'panel' }, h('div', { class: 'panel-head' }, h('div', {}, h('h3', {}, 'Requests, prices and bookings'), h('p', { class: 'tiny faint' }, 'Per day')), legend([['Requests', COLORS.mint], ['Prices sent', COLORS.lav], ['Bookings', COLORS.peach]])), barChart({ labels, series: [{ name: 'Requests', color: COLORS.mint, values: series('jobs') }, { name: 'Prices sent', color: COLORS.lav, values: series('offers') }, { name: 'Bookings', color: COLORS.peach, values: series('bookings') }], label: 'Requests, prices sent and bookings per day' })),
-        h('section', { class: 'panel' }, h('div', { class: 'panel-head' }, h('div', {}, h('h3', {}, 'New accounts: how far they got'), h('p', { class: 'tiny faint' }, `Accounts made in the last ${days} days`))), funnel),
+        h('section', { class: 'panel p2 o2' }, h('div', { class: 'panel-head' }, h('div', {}, h('h3', {}, 'Requests, prices and bookings'), h('p', { class: 'tiny faint' }, 'Per day')), legend([['Requests', COLORS.mint], ['Prices sent', COLORS.lav], ['Bookings', COLORS.peach]])), barChart({ labels, series: [{ name: 'Requests', color: COLORS.mint, values: series('jobs') }, { name: 'Prices sent', color: COLORS.lav, values: series('offers') }, { name: 'Bookings', color: COLORS.peach, values: series('bookings') }], label: 'Requests, prices sent and bookings per day' })),
+        h('section', { class: 'panel o4' }, h('div', { class: 'panel-head' }, h('div', {}, h('h3', {}, 'New accounts: how far they got'), h('p', { class: 'tiny faint' }, `Accounts made in the last ${days} days`))), funnel),
       ),
       h(
         'div',
         { class: 'grid-2-1 gap' },
-        h('section', { class: 'panel' }, h('div', { class: 'panel-head' }, h('div', {}, h('h3', {}, 'What people ask for'), h('p', { class: 'tiny faint' }, `Requests in the last ${days} days, next to how many workers offer that skill`)), o.unanswered ? h('button', { class: 'link', onclick: () => ((filters.requests = 'unanswered'), show('requests')) }, `${num(o.unanswered)} waiting with no price`) : null), trades),
-        h('section', { class: 'panel' }, h('div', { class: 'panel-head' }, h('div', {}, h('h3', {}, 'Do requests get answered?'), h('p', { class: 'tiny faint' }, `Requests sent in the last ${days} days`))), answered),
+        h('section', { class: 'panel p2 o7' }, h('div', { class: 'panel-head' }, h('div', {}, h('h3', {}, 'What people ask for'), h('p', { class: 'tiny faint' }, `Requests in the last ${days} days, next to how many workers offer that skill`)), o.unanswered ? h('button', { class: 'link', onclick: () => ((filters.requests = 'unanswered'), show('requests')) }, `${num(o.unanswered)} waiting with no price`) : null), trades),
+        h('section', { class: 'panel o5' }, h('div', { class: 'panel-head' }, h('div', {}, h('h3', {}, 'Do requests get answered?'), h('p', { class: 'tiny faint' }, `Requests sent in the last ${days} days`))), answered),
       ),
       h(
         'div',
         { class: 'grid-2 gap' },
-        h('section', { class: 'panel' }, h('div', { class: 'panel-head' }, h('h3', {}, 'Top cities')), cities),
-        h('section', { class: 'panel' }, h('div', { class: 'panel-head' }, h('h3', {}, 'Bookings by stage'), h('span', { class: 'tiny faint' }, 'all time')), h('div', { class: 'stages' }, STATES.map(([k, l, c]) => {
+        h('section', { class: 'panel o6' }, h('div', { class: 'panel-head' }, h('h3', {}, 'Top cities')), cities),
+        h('section', { class: 'panel p2 o8' }, h('div', { class: 'panel-head' }, h('h3', {}, 'Bookings by stage'), h('span', { class: 'tiny faint' }, 'all time')), h('div', { class: 'stages' }, STATES.map(([k, l, c]) => {
           const sw = h('i', { class: 'sw' });
           sw.style.background = c;
           return h('div', { class: 'stage' }, h('span', { class: 'row tiny muted' }, sw, l), h('b', { class: 'num' }, num(bs[k] || 0)));
@@ -740,7 +743,7 @@ PAGES.overview = async () => {
     h('section', { class: 'panel' }, h('div', { class: 'panel-head' }, h('h3', {}, 'Latest actions'), h('button', { class: 'link', onclick: () => show('activity') }, 'See all')), audit.length ? h('ol', { class: 'timeline' }, audit.slice(0, 7).map((l) => h('li', {}, h('div', { class: 'small' }, h('b', {}, l.actor), ' ', ACTIONS[l.action] || l.action), h('div', { class: 'tiny faint' }, ago(l.created_at) + (l.data?.note ? ' · ' + String(l.data.note).slice(0, 60) : ''))))) : h('p', { class: 'muted small' }, 'No actions yet.')),
     h('section', { class: 'panel' }, h('div', { class: 'panel-head' }, h('h3', {}, 'Admin team'), h('button', { class: 'link', onclick: () => show('settings') }, 'Manage')), h('div', { class: 'col tight' }, admins.slice(0, 6).map((a) => h('div', { class: 'row' }, avatar(a.name, null, 'xs'), h('div', { class: 'grow' }, h('div', { class: 'small clip' }, a.name), h('div', { class: 'tiny faint' }, 'last sign-in ' + ago(a.last_sign_in_at))), pill(a.role, a.role === 'owner' ? 'y' : ''))))),
   );
-  return [head(`Hello, ${first} 👋`, `${today} · here is what is happening on getit`), h('div', { class: 'dash' }, h('div', { class: 'dash-main' }, period, withGap(kpis), withGap(tiles), charts), rail)];
+  return [head(`Hello, ${first} 👋`, `${today} · here is what is happening on getit`), h('div', { class: 'dash' }, h('div', { class: 'dash-main' }, period, withGap(kpis), withGap(tiles), S ? h('div', { class: 'board' }, charts) : charts), rail)];
 };
 
 PAGES.ids = async () => {
