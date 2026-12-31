@@ -223,9 +223,9 @@ name: getit in French, in France, in euros (a plumber joins in Lyon, a client ha
 - waitForAnimationToEnd
 - runFlow: dismiss.yaml
 - extendedWaitUntil:
-    visible: "Evier ${RUN.slice(-4)}"
+    visible: "Evier ${RUN.slice(-4)}.*"
     timeout: 30000
-- tapOn: "Evier ${RUN.slice(-4)}"
+- tapOn: "Evier ${RUN.slice(-4)}.*"
 - extendedWaitUntil:
     visible:
       id: "wreq-price"
@@ -257,9 +257,9 @@ name: getit in French, in France, in euros (a plumber joins in Lyon, a client ha
     id: "tab-jobs"
 - tapOn: "Offres.*"
 - extendedWaitUntil:
-    visible: "Evier ${RUN.slice(-4)}"
+    visible: "Evier ${RUN.slice(-4)}.*"
     timeout: 15000
-- tapOn: "Evier ${RUN.slice(-4)}"
+- tapOn: "Evier ${RUN.slice(-4)}.*"
 - extendedWaitUntil:
     visible:
       id: "wreq-ask"
@@ -295,10 +295,10 @@ name: getit in French, in France, in euros (a plumber joins in Lyon, a client ha
 - tapOn:
     id: "tab-jobs"
 - extendedWaitUntil:
-    visible: "Evier ${RUN.slice(-4)}"
+    visible: "Evier ${RUN.slice(-4)}.*"
     timeout: 30000
 - takeScreenshot: f40-client-jobs
-- tapOn: "Evier ${RUN.slice(-4)}"
+- tapOn: "Evier ${RUN.slice(-4)}.*"
 - extendedWaitUntil:
     visible:
       id: "agent-act-book"
