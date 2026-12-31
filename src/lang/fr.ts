@@ -425,7 +425,7 @@ export const FR: Record<string, string> = {
   '{crate} ★ as a client': '{crate} ★ en tant que client',
   'Client': 'Client',
   'Call {f}': 'Appeler {f}',
-  'Share this job with someone you trust': 'Partager cette mission avec quelqu’un de confiance',
+  'Share this job with someone you trust': 'Partager avec quelqu’un de confiance',
   'My getit job: {title}, {when}{x}. With {name}{x2}.': 'Ma mission getit : {title}, {when}{x}. Avec {name}{x2}.',
   ' (client)': ' (client)',
   'Cancel job': 'Annuler la mission',
