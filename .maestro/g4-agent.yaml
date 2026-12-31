@@ -10,10 +10,7 @@ name: getit, the agent (the client hands a request to getit with a budget, the w
       id: "intro-continue"
     timeout: 40000
 - openLink: "getit://qa?email=${HIRE_EMAIL}&password=${TOUR_PASSWORD}&name=Tour%20Hira"
-- extendedWaitUntil:
-    visible:
-      id: "home-big"
-    timeout: 60000
+- runFlow: home.yaml
 - waitForAnimationToEnd
 - runFlow: dismiss.yaml
 - runFlow: toneed.yaml
@@ -80,10 +77,7 @@ name: getit, the agent (the client hands a request to getit with a budget, the w
       id: "intro-continue"
     timeout: 40000
 - openLink: "getit://qa?email=${WORK_EMAIL}&password=${TOUR_PASSWORD}&name=Tour%20Wanda"
-- extendedWaitUntil:
-    visible:
-      id: "home-big"
-    timeout: 60000
+- runFlow: home.yaml
 - waitForAnimationToEnd
 - runFlow: dismiss.yaml
 - extendedWaitUntil:
@@ -144,10 +138,7 @@ name: getit, the agent (the client hands a request to getit with a budget, the w
       id: "intro-continue"
     timeout: 40000
 - openLink: "getit://qa?email=${HIRE_EMAIL}&password=${TOUR_PASSWORD}&name=Tour%20Hira"
-- extendedWaitUntil:
-    visible:
-      id: "home-big"
-    timeout: 60000
+- runFlow: home.yaml
 - waitForAnimationToEnd
 - runFlow: dismiss.yaml
 - tapOn:
@@ -178,7 +169,7 @@ name: getit, the agent (the client hands a request to getit with a budget, the w
 - takeScreenshot: a09-what-getit-did
 - scrollUntilVisible:
     element:
-      id: "agent-act-book"
+      id: "agent-brief"
     direction: UP
     timeout: 8000
 - tapOn:

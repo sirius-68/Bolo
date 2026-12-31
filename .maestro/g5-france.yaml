@@ -91,10 +91,7 @@ name: getit in French, in France, in euros (a plumber joins in Lyon, a client ha
     id: "top-back"
 - tapOn:
     id: "wdone-start"
-- extendedWaitUntil:
-    visible:
-      id: "home-big"
-    timeout: 20000
+- runFlow: home.yaml
 - waitForAnimationToEnd
 - runFlow: dismiss.yaml
 - assertVisible: "Vous êtes disponible"
@@ -137,10 +134,7 @@ name: getit in French, in France, in euros (a plumber joins in Lyon, a client ha
     id: "intro-lang"
 - assertVisible: "Continuer"
 - openLink: "getit://qa?email=${FR_HIRE_EMAIL}&password=${TOUR_PASSWORD}&name=Anne%20Tour"
-- extendedWaitUntil:
-    visible:
-      id: "home-big"
-    timeout: 60000
+- runFlow: home.yaml
 - waitForAnimationToEnd
 - runFlow: dismiss.yaml
 - tapOn:
@@ -225,10 +219,7 @@ name: getit in French, in France, in euros (a plumber joins in Lyon, a client ha
 - tapOn:
     id: "intro-lang"
 - openLink: "getit://qa?email=${FR_WORK_EMAIL}&password=${TOUR_PASSWORD}&name=Luc%20Tour"
-- extendedWaitUntil:
-    visible:
-      id: "home-big"
-    timeout: 60000
+- runFlow: home.yaml
 - waitForAnimationToEnd
 - runFlow: dismiss.yaml
 - extendedWaitUntil:
@@ -298,10 +289,7 @@ name: getit in French, in France, in euros (a plumber joins in Lyon, a client ha
 - tapOn:
     id: "intro-lang"
 - openLink: "getit://qa?email=${FR_HIRE_EMAIL}&password=${TOUR_PASSWORD}&name=Anne%20Tour"
-- extendedWaitUntil:
-    visible:
-      id: "home-big"
-    timeout: 60000
+- runFlow: home.yaml
 - waitForAnimationToEnd
 - runFlow: dismiss.yaml
 - tapOn:
@@ -326,7 +314,7 @@ name: getit in French, in France, in euros (a plumber joins in Lyon, a client ha
 - takeScreenshot: f42-what-getit-did
 - scrollUntilVisible:
     element:
-      id: "agent-act-book"
+      id: "agent-brief"
     direction: UP
     timeout: 8000
 - tapOn:

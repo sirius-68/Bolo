@@ -14,3 +14,11 @@ appId: cm.bolo.app
           id: "story-close"
           waitToSettleTimeoutMs: 500
           retryTapIfNoChange: false
+- runFlow:
+    when:
+      visible:
+        id: "alert-later"
+    commands:
+      - tapOn:
+          id: "alert-later"
+      - waitForAnimationToEnd

@@ -154,10 +154,7 @@ name: getit, a new worker (skill, how you work, number, you're on getit, prices,
 - tapOn:
     id: "wdone-start"
 # the working home: available, then paused
-- extendedWaitUntil:
-    visible:
-      id: "home-big"
-    timeout: 20000
+- runFlow: home.yaml
 - waitForAnimationToEnd
 - runFlow: dismiss.yaml
 - assertVisible: "You’re available"
