@@ -96,12 +96,17 @@ name: getit in French, in France, in euros (a plumber joins in Lyon, a client ha
 - runFlow: dismiss.yaml
 - assertVisible: "Vous êtes disponible"
 - takeScreenshot: f10-working-home
-- tapOn:
-    id: "home-me"
-- extendedWaitUntil:
-    visible:
-      id: "me-lang-fr"
-    timeout: 8000
+# (a job can pop up at any moment here: say "not now" and tap again)
+- retry:
+    maxRetries: 3
+    commands:
+      - runFlow: dismiss.yaml
+      - tapOn:
+          id: "home-me"
+      - extendedWaitUntil:
+          visible:
+            id: "me-lang-fr"
+          timeout: 8000
 - takeScreenshot: f11-you
 # the language changes at once, both ways
 - tapOn:
@@ -225,11 +230,15 @@ name: getit in French, in France, in euros (a plumber joins in Lyon, a client ha
 - extendedWaitUntil:
     visible: "Evier ${RUN.slice(-4)}.*"
     timeout: 30000
-- tapOn: "Evier ${RUN.slice(-4)}.*"
-- extendedWaitUntil:
-    visible:
-      id: "wreq-price"
-    timeout: 15000
+- retry:
+    maxRetries: 3
+    commands:
+      - runFlow: dismiss.yaml
+      - tapOn: "Evier ${RUN.slice(-4)}.*"
+      - extendedWaitUntil:
+          visible:
+            id: "wreq-price"
+          timeout: 15000
 - takeScreenshot: f30-request-seen
 - tapOn:
     id: "wreq-price"
