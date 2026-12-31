@@ -10,8 +10,8 @@ import { tr } from './lang';
 
 export const wantsWork = () => db.user.intents.includes('find');
 
-/** Fresh account after sign-up / log-in. */
-export function startApp(viaLogin = false) {
+/** Fresh account after sign-up / log-in. `hush`: no hello, because the next screen says it. */
+export function startApp(viaLogin = false, hush = false) {
   db.loggedIn = true;
   db.user.role = db.user.bizOnly && db.BIZ.list.length ? 'client' : 'worker';
   if (db.user.role === 'client' && !db.BIZ.active) db.BIZ.active = db.BIZ.list[0].id;
@@ -20,7 +20,7 @@ export function startApp(viaLogin = false) {
   // getit: someone who joined to offer a skill (or already lists one) starts in working mode; everyone else starts hiring
   db.user.mode = (viaLogin ? db.user.skills.length > 0 : wantsWork() && !db.user.intents.includes('hire')) ? 'work' : 'hire';
   resumeSharing();
-  toast(viaLogin ? tr('Welcome back!') : tr('Welcome to getit') + (db.user.name ? ', ' + db.user.name.split(' ')[0] : '') + '!');
+  if (!hush) toast(viaLogin ? tr('Welcome back!') : tr('Welcome to getit') + (db.user.name ? ', ' + db.user.name.split(' ')[0] : '') + '!');
   bump();
 }
 

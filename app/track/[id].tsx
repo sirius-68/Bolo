@@ -134,14 +134,16 @@ export default function Track() {
     </View>
   );
 
+  // always in this order: where the job stands, the steps, what to do now, then the details
   let top: React.ReactNode = null;
+  let act: React.ReactNode = null;
   if (b.state === 'booked')
     top = W ? (
       <Hero icon="calendar" title={`${b.title} · ${whenText(b.when)}`} sub={tr('Tap the button when you leave, so {f} can follow you.', { f })} />
     ) : (
       <Hero icon="calendar" title={tr('Booked for {when}', { when: whenText(b.when) })} sub={tr('{f} will let you know when leaving.', { f })} />
     );
-  else if (b.state === 'onway')
+  else if (b.state === 'onway') {
     top = (
       <>
         {map ? (
@@ -168,14 +170,15 @@ export default function Track() {
         ) : (
           <Hero icon="pin" title={W ? tr('On your way to {f}', { f }) : tr('{f} is on the way', { f })} sub={W ? b.area || tr('Call or message if you can’t find the place.') : b.eta ? tr('About {eta} min away', { eta: b.eta }) : tr('You’ll get a message on arrival.')} />
         )}
-        {!W ? (
-          <Info icon="shield">
-            {tr('Your job code is')} <T s={14} w={8} ls={2}>{pinOf(b.id)}</T>. {tr('Give it to {f} on arrival.', { f })}
-          </Info>
-        ) : null}
       </>
     );
-  else if (b.state === 'working')
+    if (!W)
+      act = (
+        <Info icon="shield">
+          {tr('Your job code is')} <T s={14} w={8} ls={2}>{pinOf(b.id)}</T>. {tr('Give it to {f} on arrival.', { f })}
+        </Info>
+      );
+  } else if (b.state === 'working')
     top = (
       <View style={{ alignItems: 'center', paddingTop: 16, paddingHorizontal: 24 }}>
         <Pulse>
@@ -187,15 +190,12 @@ export default function Track() {
         <T s={14} c={t.muted} center style={{ marginTop: 4 }}>{tr('Started at {started}', { started })}</T>
       </View>
     );
-  else if (b.state === 'done')
-    top = W ? (
-      <>
-        <Hero red icon="check" title={tr('Waiting for {f}', { f })} sub={tr('You marked the job as done.')} />
-        <Pay title={tr('Collect {price}', { price: money(b.price) })} sub={phoneMoney() ? tr('Cash or Mobile Money, from {f}', { f }) : tr('In cash or by bank transfer, from {f}', { f })} />
-      </>
+  else if (b.state === 'done') {
+    top = W ? <Hero red icon="check" title={tr('Waiting for {f}', { f })} sub={tr('You marked the job as done.')} /> : <Hero red icon="check" title={tr('{f} says the job is done', { f })} sub={tr('Check the work, then confirm.')} />;
+    act = W ? (
+      <Pay title={tr('Collect {price}', { price: money(b.price) })} sub={phoneMoney() ? tr('Cash or Mobile Money, from {f}', { f }) : tr('In cash or by bank transfer, from {f}', { f })} />
     ) : (
       <>
-        <Hero red icon="check" title={tr('{f} says the job is done', { f })} sub={tr('Check the work, then confirm.')} />
         <Pay title={tr('Pay {f} {price}', { f, price: money(b.price) })} sub={phoneMoney() ? tr('Cash or Mobile Money, straight to {f}', { f }) : tr('In cash or by bank transfer, straight to {f}', { f })} />
         <View style={{ gap: 10, paddingTop: 14, paddingHorizontal: 16 }}>
           <Big testID="tk-confirm" title={tr('Yes, all good')} onPress={() => (confirmDone(b.id), openRate(b.id, () => router.replace(`/thanks?b=${b.id}` as any)))} />
@@ -203,20 +203,19 @@ export default function Track() {
         </View>
       </>
     );
-  else
-    top = (
-      <>
-        <Hero red icon="check" title={tr('Job complete')} sub={W ? tr('{f} confirmed. Agreed price: {price}.', { f, price: money(b.price) }) : tr('Agreed price: {price}. Pay {f} directly if you haven’t yet.', { price: money(b.price), f })} />
-        <View style={{ gap: 10, paddingTop: 16, paddingHorizontal: 16 }}>
-          {b.reviewed ? (
-            <T s={14} c={t.muted} center>{tr('Thanks for your review.')}</T>
-          ) : (
-            <Big testID="tk-rate" title={tr('Rate {f}', { f })} onPress={() => openRate(b.id, () => router.replace((W ? `/wclosed?b=${b.id}` : `/thanks?b=${b.id}`) as any))} />
-          )}
-          {!W ? <Ghost title={tr('Book {f} again', { f })} onPress={() => openBook({ worker: oid, need: b.title, service: b.service })} /> : null}
-        </View>
-      </>
+  } else {
+    top = <Hero red icon="check" title={tr('Job complete')} sub={W ? tr('{f} confirmed. Agreed price: {price}.', { f, price: money(b.price) }) : tr('Agreed price: {price}. Pay {f} directly if you haven’t yet.', { price: money(b.price), f })} />;
+    act = (
+      <View style={{ gap: 10, paddingTop: 16, paddingHorizontal: 16 }}>
+        {b.reviewed ? (
+          <T s={14} c={t.muted} center>{tr('Thanks for your review.')}</T>
+        ) : (
+          <Big testID="tk-rate" title={tr('Rate {f}', { f })} onPress={() => openRate(b.id, () => router.replace((W ? `/wclosed?b=${b.id}` : `/thanks?b=${b.id}`) as any))} />
+        )}
+        {!W ? <Ghost title={tr('Book {f} again', { f })} onPress={() => openBook({ worker: oid, need: b.title, service: b.service })} /> : null}
+      </View>
     );
+  }
 
   // the worker's one next step, on a bar at the bottom
   const next: { title: string; run: () => Promise<any>; testID: string } | null = !W
@@ -262,6 +261,7 @@ export default function Track() {
             );
           })}
         </View>
+        {act}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 16, marginTop: 16, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 20, backgroundColor: t.card, borderWidth: 1, borderColor: t.line }}>
           <Pressable accessibilityRole="button" accessibilityLabel={tr('{name}’s profile', { name: o.name })} onPress={() => (tap(), W ? undefined : router.push(`/profile/${oid}` as any))} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1, minWidth: 0 }}>
             <Face name={o.name} photo={o.photo} size={48} />

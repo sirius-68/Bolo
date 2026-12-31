@@ -98,7 +98,7 @@ export default function Offers() {
                   </T>
                 </View>
                 <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
-                  <Big testID={`offer-accept-${i}`} h={48} title={tr('Accept')} style={{ flex: 1 }} onPress={() => openBook({ worker: o.by, need: po?.title || '', service: po?.service, postId: po!.id, offer: i })} />
+                  <Big testID={`offer-accept-${i}`} h={48} title={tr('Book {f}', { f })} style={{ flex: 1 }} onPress={() => openBook({ worker: o.by, need: po?.title || '', service: po?.service, postId: po!.id, offer: i })} />
                   <Round testID={`offer-chat-${i}`} icon="chat" label={tr('Message {f}', { f })} size={48} plain bg={t.card2} onPress={() => openChat(o.by)} />
                 </View>
               </View>

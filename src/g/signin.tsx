@@ -21,6 +21,8 @@ export type SignInFor = {
   sub?: string;
   /** the worker's last step: their number is how clients reach them */
   work?: boolean;
+  /** no "Welcome to getit" at the end: the next screen says it */
+  hush?: boolean;
   /** what to do once signed in */
   then?: () => void;
 };
@@ -98,7 +100,7 @@ function SignInSheet({ o }: { o: SignInFor }) {
     const was = mode();
     db.user.contact = db.user.contact || contact;
     if (how === 'phone' && !db.PR.ct.phone) db.PR.ct.phone = contact;
-    startApp(!!db.user.name);
+    startApp(!!db.user.name, o.hush);
     setMode(o.work ? 'work' : was);
     setBusy(false);
     if (!db.user.name) return setStep('name');
@@ -161,7 +163,7 @@ function SignInSheet({ o }: { o: SignInFor }) {
         <T s={14} lh={1.5} c={t.muted} style={{ marginTop: 6, marginBottom: 18 }}>{tr('It’s what {workers} see when you call or write.', { workers: o.work ? 'clients' : 'workers' })}</T>
         <Label>{tr('Your first name')}</Label>
         <Input testID="signin-name" value={name} onChangeText={setName} placeholder={tr('For example: Paul')} autoFocus autoCapitalize="words" maxLength={40} returnKeyType="done" onSubmitEditing={saveName} />
-        <Big testID="signin-name-continue" title={tr('Continue')} disabled={name.trim().length < 2} onPress={saveName} style={{ marginTop: 18 }} />
+        <Big testID="signin-name-continue" title={tr('Continue')} quiet={name.trim().length < 2} onPress={saveName} style={{ marginTop: 18 }} />
       </View>
     );
 
@@ -206,7 +208,7 @@ function SignInSheet({ o }: { o: SignInFor }) {
         <T s={13} c={t.muted} style={{ marginTop: 14 }}>
           {busy ? tr('Checking…') : tr('It can take a minute to arrive.')}
         </T>
-        <Big testID="signin-check" title={tr('Continue')} loading={busy} disabled={code.length < 6} onPress={() => void check(code)} style={{ marginTop: 18 }} />
+        <Big testID="signin-check" title={tr('Continue')} loading={busy} quiet={code.length < 6} onPress={() => void check(code)} style={{ marginTop: 18 }} />
         <Link title={again > 0 ? tr('Send a new code in {again} s', { again }) : tr('Send a new code')} color={again > 0 ? t.muted : t.accent} onPress={() => again <= 0 && void send()} style={{ marginTop: 6 }} />
       </View>
     );
@@ -239,7 +241,7 @@ function SignInSheet({ o }: { o: SignInFor }) {
         </>
       )}
       {error}
-      <Big testID="signin-send" title={tr('Send me a code')} loading={busy} disabled={!ok} onPress={send} style={{ marginTop: 18 }} />
+      <Big testID="signin-send" title={tr('Send me a code')} loading={busy} quiet={!ok} onPress={send} style={{ marginTop: 18 }} />
       {authCaps.phone ? <Link testID="signin-switch" title={how === 'phone' ? tr('Use my email instead') : tr('Use my phone number instead')} color={t.text} onPress={() => (setErr(''), setHow(how === 'phone' ? 'email' : 'phone'))} style={{ marginTop: 6 }} /> : null}
       <T s={12} lh={1.5} c={t.muted} center style={{ marginTop: 14 }}>{tr('No password to remember. By continuing you confirm you’re 18 or older and accept the getit terms.')}</T>
       {legalReady ? (

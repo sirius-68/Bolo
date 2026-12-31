@@ -429,8 +429,8 @@ export async function wArrive(id: string) {
   if (await step(b, 'working')) toast(tr('Job started, good luck!'));
 }
 export async function wDone(id: string) {
-  const b = bk(id)!;
-  if (await step(b, 'done')) toast(tr('{name} has been asked to confirm', { name: fname(P(b.client).name) }));
+  // (no toast: the screen itself then says who we are waiting for)
+  await step(bk(id)!, 'done');
 }
 export function confirmDone(id: string) {
   const b = bk(id);
@@ -476,7 +476,8 @@ export function submitReview(target: string, bid: string | null, stars: number, 
       bump();
       return fail(error);
     }
-    toast(tr('Thanks! Your review of {first} is live', { first: first(target) }));
+    // after rating a worker, the next screen is the thank-you itself; a worker who rated a client goes on to "Job closed"
+    if (b.worker !== target) toast(tr('Thanks! Your review of {first} is live', { first: first(target) }));
   })();
 }
 

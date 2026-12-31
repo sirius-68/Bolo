@@ -71,19 +71,13 @@ export default function Workers() {
   const rows = useServiceRatings(topId || '');
   const shown = top ? ratingFor(rows, service, top.rate, +top.reviews || 0) : null;
   const scope = top ? (shown?.own && service ? tr('for {service}', { service: service.toLowerCase() }) : scopeOf(rows, +top.reviews || 0)) : '';
-  const stat = (value: React.ReactNode, label: string) => (
-    <View style={{ flex: 1, paddingVertical: 10, paddingHorizontal: 6, borderRadius: 16, backgroundColor: t.card2, alignItems: 'center' }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>{value}</View>
-      <T s={12} c={t.muted} center style={{ marginTop: 2 }}>
-        {label}
-      </T>
-    </View>
-  );
-  const num = (x: string | number) => (
-    <T s={17} w={8}>
-      {x}
-    </T>
-  );
+  // one line under the name: the stars, what they are for, and how much is behind them
+  const jobsDone = top?.jobs ? (+top.jobs === 1 ? tr('1 job done') : tr('{n} jobs done', { n: top.jobs })) : '';
+  // (without a service to name, the scope is the count itself: "from 5 ratings")
+  const named = rows.some((r) => r.service && r.reviews > 0);
+  const facts = shown?.stars
+    ? [scope, named ? tr('{n} {ratings}', { n: shown.n, ratings: shown.n === 1 ? 'rating' : 'ratings' }) : '', jobsDone]
+    : [tr('no ratings yet'), jobsDone];
   return (
     <Screen top={0}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 28 + ins.bottom }}>
@@ -115,29 +109,22 @@ export default function Workers() {
                   {top.verified ? <GIcon name="tick" size={18} /> : null}
                 </View>
                 <T s={14} c={t.muted} lines={1} style={{ marginTop: 2 }}>
-                  {[tr(service && does(topId) ? service : trade), kmText(top) ? tr('{kmText} away', { kmText: kmText(top) }) : top.area, isNear(topId) === false ? tr('not in your town') : ''].filter(Boolean).join(' · ')}
+                  {[tr(service && does(topId) ? service : trade), isNear(topId) === false && top.area ? tr('in {area}', { area: top.area }) : kmText(top) ? tr('{kmText} away', { kmText: kmText(top) }) : top.area].filter(Boolean).join(' · ')}
                 </T>
               </View>
               <GIcon name="chev" size={18} color={t.muted} />
             </Pressable>
-            <View style={{ flexDirection: 'row', gap: 8, marginTop: 16 }}>
-              {stat(
-                shown && shown.stars ? (
-                  <>
-                    {num(shown.stars.toFixed(1))}
-                    <GIcon name="star" size={15} />
-                  </>
-                ) : (
-                  num(tr('New'))
-                ),
-                shown && shown.stars ? tr('Rating') : tr('Not rated yet'),
-              )}
-              {stat(num(shown?.n || 0), (shown?.n || 0) === 1 ? tr('Rating given') : tr('Ratings given'))}
-              {stat(num(top.jobs || 0), tr('Jobs done'))}
+            <View testID="workers-stats" accessible style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 16 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                <T s={17} w={8}>
+                  {shown?.stars ? shown.stars.toFixed(1) : tr('New')}
+                </T>
+                {shown?.stars ? <GIcon name="star" size={15} /> : null}
+              </View>
+              <T s={13} lh={1.4} c={t.muted} style={{ flex: 1 }}>
+                {facts.filter(Boolean).join(' · ')}
+              </T>
             </View>
-            {shown && shown.stars && scope ? (
-              <T testID="workers-scope" s={13} lh={1.45} c={t.muted} style={{ marginTop: 8 }}>{tr('{x} See the profile for each service.', { x: shown.own ? tr('{stars} ★ is {scope} only ({n} {ratings}).', { stars: shown.stars.toFixed(1), scope, n: shown.n, ratings: shown.n === 1 ? 'rating' : 'ratings' }) : tr('{stars} ★ is {scope}{x}.', { stars: shown.stars.toFixed(1), scope, x: service ? tr(', none yet for {service}', { service: service.toLowerCase() }) : '' }) })}</T>
-            ) : null}
             {review ? (
               <T s={14} lh={1.5} lines={3} style={{ marginTop: 14 }}>
                 “{review.text}”{' '}
@@ -179,7 +166,7 @@ export default function Workers() {
           </View>
           <View style={{ flex: 1, gap: 2 }}>
             <T s={15} w={8}>{tr('Let getit handle it')}</T>
-            <T s={13} lh={1.4} c={t.muted}>{tr('It asks {many}, checks prices against your budget and brings you the best offer', { many })}</T>
+            <T s={13} lh={1.4} c={t.muted}>{tr('It finds you the best offer')}</T>
             <T testID="workers-agent-left" s={12} w={7} c={t.accent} style={{ marginTop: 2 }}>
               {tries?.pro ? tr('Included in getit Pro') : tries && tries.used >= tries.free ? tr('Free tries used · part of getit Pro') : tr('{triesLeft} free {tries}', { triesLeft: triesLeft(tries), tries: triesLeft(tries) === 1 ? 'try' : 'tries' })}
             </T>
@@ -193,7 +180,7 @@ export default function Workers() {
           </View>
           <View style={{ flex: 1, gap: 2 }}>
             <T s={15} w={8}>{tr('Get prices from {many} nearby', { many })}</T>
-            <T s={13} c={t.muted}>{tr('They send offers, you pick one. We keep you posted')}</T>
+            <T s={13} c={t.muted}>{tr('{x} send offers. You pick one.', { x: many.charAt(0).toUpperCase() + many.slice(1) })}</T>
           </View>
           <GIcon name="chev" size={18} color={t.muted} />
         </Pressable>

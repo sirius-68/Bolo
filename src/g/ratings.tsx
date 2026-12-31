@@ -41,7 +41,7 @@ export function ratingFor(rows: ServiceRating[], service: string | undefined | n
   return hit && hit.rating ? { stars: hit.rating, n: hit.reviews, own: true } : { stars: overall, n: total, own: false };
 }
 
-/** One line per service: stars and how many ratings, or "Not rated yet" for a service they list but were never rated for. */
+/** On my own profile: one line per service, stars and how many ratings, or "Not rated yet" for a service they list but were never rated for. */
 export function RatingsByService({ rows, listed, focus }: { rows: ServiceRating[]; listed: string[]; focus?: string | null }) {
   const t = useG();
   const low = (s: string) => s.toLowerCase();
@@ -81,6 +81,49 @@ export function RatingsByService({ rows, listed, focus }: { rows: ServiceRating[
               {x.r && x.r.jobs > 0 ? tr('{jobs} {jobs2} · not rated yet', { jobs: x.r.jobs, jobs2: x.r.jobs === 1 ? 'job' : 'jobs' }) : tr('Not rated yet')}
             </T>
           )}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+export type ServiceLine = { name: string; price: string; r?: ServiceRating; /** rated for it once, not offered any more */ gone?: boolean };
+/** What a client sees on a profile: every service once, with its rating and its price. The one they are looking for comes
+    first, then the rated ones. A service they were rated for but don't offer any more stays, and says so. */
+export function serviceLines(rows: ServiceRating[], prices: [string, string][], focus?: string | null): ServiceLine[] {
+  const low = (s: string) => s.toLowerCase();
+  const rated = rows.filter((r) => r.reviews > 0 && r.rating);
+  const lines: ServiceLine[] = [
+    ...prices.map(([name, price]) => ({ name, price, r: rated.find((r) => low(r.service) === low(name)) })),
+    ...rated.filter((r) => !prices.some(([n]) => low(n) === low(r.service))).map((r) => ({ name: r.service || tr('Other jobs'), price: '', r, gone: !!r.service && prices.length > 0 })),
+  ];
+  const at = (x: ServiceLine) => (focus && low(x.name) === low(focus) ? 2 : x.r ? 1 : 0);
+  return lines.map((x, i) => ({ x, i })).sort((a, b) => at(b.x) - at(a.x) || a.i - b.i).map(({ x }) => x);
+}
+export function ServicesAndRatings({ lines }: { lines: ServiceLine[] }) {
+  const t = useG();
+  return (
+    <View>
+      {lines.map((x, i) => (
+        <View key={x.name + i} testID={`service-${i}`} accessible style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: t.line }}>
+          {/* a long name keeps its line; the rating then goes under it */}
+          <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, rowGap: 2 }}>
+            <T s={15}>{tr(x.name)}</T>
+            {x.r?.rating ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                <T s={15} w={8}>
+                  {x.r.rating.toFixed(1)}
+                </T>
+                <GIcon name="star" size={14} />
+                <T s={13} c="muted">
+                  {`· ${tr('{n} {ratings}', { n: x.r.reviews, ratings: x.r.reviews === 1 ? 'rating' : 'ratings' })}`}
+                </T>
+              </View>
+            ) : (
+              <T s={13} c="muted">{tr('Not rated yet')}</T>
+            )}
+          </View>
+          {x.gone ? <T s={13} c="muted">{tr('No longer offered')}</T> : x.price ? <T s={15} w={8}>{x.price}</T> : null}
         </View>
       ))}
     </View>

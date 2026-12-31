@@ -9,7 +9,6 @@ import { myBookings, trOther } from '../../src/logic/work';
 import { startCall } from '../../src/logic/calls';
 import { loadAll } from '../../src/logic/server';
 import { areaLabel, hasArea, jobsForMe, whenText, working } from '../../src/g/data';
-import { toast } from '../../src/g/notice';
 import { openArea } from '../../src/g/sheets';
 import { tap } from '../../src/g/touch';
 import { GIcon } from '../../src/g/icons';
@@ -34,9 +33,9 @@ export default function Find() {
   );
   const avail = db.PR.wst !== 'off';
   const toggleAvail = () => {
+    // (no toast: the title above the button changes with it)
     db.PR.wst = avail ? 'off' : 'open';
     bump();
-    toast(avail ? tr('Paused. Clients can’t see you') : tr('You’re available again'));
   };
   // the last person hired: one tap to call them again
   const last = !work && db.loggedIn ? myBookings().filter((b) => b.client === 'me')[0] : undefined;
@@ -64,9 +63,11 @@ export default function Find() {
       </View>
 
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-        <T s={24} w={8} ls={-0.5} center style={{ marginBottom: 16 }}>
-          {work ? (avail ? tr('You’re available') : tr('You’re paused')) : tr('Tap to find a worker')}
-        </T>
+        <View accessibilityLiveRegion="polite">
+          <T s={24} w={8} ls={-0.5} center style={{ marginBottom: 16 }}>
+            {work ? (avail ? tr('You’re available') : tr('You’re paused')) : canListen() ? tr('Tap and say what you need') : tr('Tap and type what you need')}
+          </T>
+        </View>
         {work ? (
           <BigButton testID="home-big" label={avail ? tr('Pause: stop new jobs and calls') : tr('Go back online')} still={!avail} dim={!avail} onPress={toggleAvail} />
         ) : (

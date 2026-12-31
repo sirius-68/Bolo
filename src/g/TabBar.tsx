@@ -59,7 +59,7 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
                 <GIcon name={x.icon} size={22} color={c} />
                 {x.dot ? <View style={{ position: 'absolute', top: -2, right: -4, width: 10, height: 10, borderRadius: 5, backgroundColor: RED, borderWidth: 2, borderColor: on ? t.tabOn : t.card }} /> : null}
               </View>
-              <Text maxFontSizeMultiplier={1.15} style={ft(11, 7, c, 1.3)}>
+              <Text maxFontSizeMultiplier={1.15} style={ft(12, 7, c, 1.3)}>
                 {x.label}
               </Text>
             </Pressable>

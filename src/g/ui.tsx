@@ -81,7 +81,6 @@ export function Big({
   icon,
   testID,
   style,
-  disabled,
   loading,
   h = 56,
   danger,
@@ -92,12 +91,11 @@ export function Big({
   icon?: GIconName;
   testID?: string;
   style?: StyleProp<ViewStyle>;
-  disabled?: boolean;
   loading?: boolean;
   h?: number;
   /** for something that can't be undone (cancel a job): the design's black-or-white button */
   danger?: boolean;
-  /** not ready yet (nothing picked): grey, and it does nothing */
+  /** not ready yet (nothing picked, nothing typed): grey, and it does nothing */
   quiet?: boolean;
 }) {
   const t = useG();
@@ -108,10 +106,10 @@ export function Big({
     <Pressable
       testID={testID}
       accessibilityRole="button"
-      accessibilityState={{ disabled: !!disabled, busy: !!loading }}
-      disabled={disabled || loading || quiet}
+      accessibilityState={{ disabled: !!quiet, busy: !!loading }}
+      disabled={loading || quiet}
       onPress={press}
-      style={({ pressed }) => [{ height: h, borderRadius: h / 2, backgroundColor: bg, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 22, opacity: disabled ? 0.4 : pressed ? 0.9 : 1 }, style]}
+      style={({ pressed }) => [{ height: h, borderRadius: h / 2, backgroundColor: bg, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 22, opacity: pressed ? 0.9 : 1 }, style]}
     >
       {loading ? <ActivityIndicator color={fg} /> : icon ? <GIcon name={icon} size={20} color={fg} /> : null}
       <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={ft(h >= 56 ? 16 : 15, 8, fg)}>

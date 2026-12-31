@@ -96,7 +96,7 @@ export default function WPrices() {
             {skill ? tr('Your main skill: {skill}', { skill }) : tr('Your services')}
           </T>
           <T s={28} w={8} ls={-0.6} style={{ marginTop: 4, marginBottom: 6 }}>{tr('What do you do?')}</T>
-          <T s={15} lh={1.5} c="muted" style={{ marginBottom: 14 }}>{tr('Tick the services you do. Clients who need one of them are sent to you first, and your ratings show per service. A starting price is optional: you agree the final price together.')}</T>
+          <T s={15} lh={1.5} c="muted" style={{ marginBottom: 14 }}>{tr('Tick the services you do. A starting price is optional.')}</T>
           {lines.map((x, i) => (
             <View key={x.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, borderBottomWidth: 1, borderBottomColor: t.line }}>
               <Pressable testID={`wsvc-${i}`} accessibilityRole="checkbox" accessibilityState={{ checked: x.on }} accessibilityLabel={tr(x.name)} onPress={() => toggle(x)} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60 }}>

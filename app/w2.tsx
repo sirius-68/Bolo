@@ -59,7 +59,7 @@ export default function W2() {
       if (applyWorkerDraft()) router.replace('/wdone' as any);
     };
     if (db.loggedIn) done();
-    else openSignIn({ work: true, then: done });
+    else openSignIn({ work: true, hush: true, then: done });
   };
   return (
     <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: ins.top + 16, paddingHorizontal: 20 }}>

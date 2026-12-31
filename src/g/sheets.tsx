@@ -200,7 +200,7 @@ function RequestSheet({ o }: { o: RequestFor }) {
   };
   return (
     <View>
-      <H>{old ? tr('Change your request') : o.agent ? tr('Let getit find your {trade}', { trade: o.trade.toLowerCase() }) : tr('Get prices from {many} near you', { many })}</H>
+      <H>{old ? tr('Change your request') : o.agent ? tr('Let getit find your {trade}', { trade: o.trade.toLowerCase() }) : tr('Get prices from {many}', { many })}</H>
       <Sub>{old ? tr('Workers who already have it see the new details.') : o.agent ? tr('getit asks the best-fitting ones a few at a time, checks each price against your budget, and comes back with the best offer. You can take over at any moment.') : tr('getit asks the closest ones first, then more if needed, and keeps you posted. You choose who to book.')}</Sub>
       <Label>{tr('What you need')}</Label>
       <Input testID="req-need" value={need} onChangeText={setNeed} maxLength={60} style={ft(16, 7, t.text)} />
@@ -260,10 +260,10 @@ function RequestSheet({ o }: { o: RequestFor }) {
             {budget.trim() && cap < least
               ? tr('That looks too low to be a budget.')
               : cap
-                ? tr('Workers don’t see it. They name their price; when one is above {price}, getit asks them once whether {price2} works.', { price: money(cap, cur), price2: money(cap, cur) })
+                ? tr('Workers don’t see your budget. If an offer is higher, getit asks once if they can match it.')
                 : tr('With no budget, getit picks on who can come in time, their record for this kind of job, then price. It always asks you before booking.')}
           </T>
-          {cap >= least ? <SwitchCard testID="req-auto" title={tr('Book the best offer for me')} sub={tr('Only when it is within {price} and in time. Otherwise getit shows you its pick and you decide.', { price: money(cap, cur) })} on={auto} onChange={setAuto} style={{ marginTop: 12 }} /> : null}
+          {cap >= least ? <SwitchCard testID="req-auto" title={tr('Book the best offer for me')} sub={tr('Only if it is within budget and on time. Otherwise you decide.')} on={auto} onChange={setAuto} style={{ marginTop: 12 }} /> : null}
         </>
       ) : null}
       <Small>{tr('Where should it happen?')}</Small>
@@ -964,7 +964,7 @@ function ChatMenu({ id }: { id: string }) {
         <Row testID="chat-menu-mute" icon="bell" label={th?.muted ? tr('Turn notifications back on') : tr('Mute this chat')} onPress={() => (muteChat(id, !th?.muted), gsheet.close())} />
         <Row testID="chat-menu-report" icon="warn" label={tr('Report')} sub={tr('Scam, spam, or something that isn’t right')} onPress={() => setReporting(true)} />
         <Row testID="chat-menu-block" icon="x" label={tr('Block {f}', { f })} sub={tr('They can no longer call or message you')} color={t.danger} onPress={() => then(() => confirm({ title: tr('Block {f}?', { f }), text: tr('They won’t be told. You can unblock them later from Help.'), ok: tr('Block'), danger: true, onOk: () => (blockPerson(id), router.back()) }))} />
-        <Row testID="chat-menu-delete" icon="x" label={tr('Delete this chat')} color={t.danger} onPress={() => then(() => confirm({ title: tr('Delete this chat?'), text: tr('It disappears from your Inbox. The other person keeps their copy.'), ok: tr('Delete'), danger: true, onOk: () => (deleteChat(id), router.back()) }))} />
+        <Row testID="chat-menu-delete" icon="trash" label={tr('Delete this chat')} color={t.danger} onPress={() => then(() => confirm({ title: tr('Delete this chat?'), text: tr('It disappears from your Inbox. The other person keeps their copy.'), ok: tr('Delete'), danger: true, onOk: () => (deleteChat(id), router.back()) }))} />
       </View>
     </View>
   );

@@ -16,7 +16,7 @@ import { openBook } from './sheets';
 import { tap } from './touch';
 import { withAccount } from './signin';
 import { kmText } from './data';
-import { RatingsByService, scopeOf, useServiceRatings } from './ratings';
+import { ServicesAndRatings, scopeOf, serviceLines, useServiceRatings } from './ratings';
 import { GIcon } from './icons';
 import { RED, useG } from './theme';
 import { Big, Face, Round, Screen, T } from './ui';
@@ -53,7 +53,8 @@ export function WorkerProfile({ id, service }: { id: string; service?: string })
   const byService = useServiceRatings(id);
   const total = byService.reduce((a, r) => a + r.reviews, 0) || +p.reviews || 0;
   const scope = scopeOf(byService, total);
-  const listedNames = prices.map(([n]) => n);
+  // each service once: what it is rated, and what it costs
+  const lines = p.client ? [] : serviceLines(byService, prices, service);
   const where = [p.role !== 'Member' ? tr(p.role) : '', p.area, kmText(p) ? tr('{kmText} away', { kmText: kmText(p) }) : ''].filter(Boolean).join(' · ');
   // how they work, as they said when joining (older profiles have none of this, and show nothing)
   const ar = (profileRaw(id)?.area || {}) as { ways?: string[]; radius?: number };
@@ -139,28 +140,10 @@ export function WorkerProfile({ id, service }: { id: string; service?: string })
               </T>
             </>
           ) : null}
-          {!p.client && (byService.some((r) => r.reviews > 0) || listedNames.length > 1) ? (
-            <>
-              {h2(tr('Ratings by service'), 2)}
-              <T s={13} lh={1.45} c={t.muted} style={{ marginBottom: 4 }}>
-                {p.rate ? (total === 1 ? tr('{rate} ★ comes from 1 rating. Here is what it was for.', { rate: p.rate.toFixed(1) }) : tr('{rate} ★ is the average of all {total} ratings. Here is what each was for.', { rate: p.rate.toFixed(1), total })) : tr('{f} has no ratings yet.', { f })}
-              </T>
-              <RatingsByService rows={byService} listed={listedNames} focus={service} />
-            </>
-          ) : null}
-          {prices.length ? (
+          {lines.length ? (
             <>
               {h2(tr('What {f} does', { f }), 4)}
-              {prices.map(([name, price], i) => (
-                <View key={name + i} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 48, borderBottomWidth: 1, borderBottomColor: t.line }}>
-                  <T s={15} style={{ flex: 1 }}>
-                    {tr(name)}
-                  </T>
-                  <T s={15} w={8}>
-                    {price}
-                  </T>
-                </View>
-              ))}
+              <ServicesAndRatings lines={lines} />
             </>
           ) : null}
           {photos.length ? (
