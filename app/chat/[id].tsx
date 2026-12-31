@@ -25,7 +25,7 @@ import { Face, Round, T } from '../../src/g/ui';
 import { GOOD, RED, Theme, ft, useG } from '../../src/g/theme';
 import { said, tr } from '../../src/logic/lang';
 import { money } from '../../src/logic/money';
-import { whenText } from '../../src/logic/when';
+import { topicText, whenText } from '../../src/logic/when';
 
 type Row = { m: Msg; i: number; grp: boolean; seen?: string };
 const ON_RED = 'rgba(255, 255, 255, 0.85)';
@@ -86,7 +86,7 @@ export default function Chat() {
     // if it couldn't even be queued (no connection before the chat existed), give the words back
     void sendText(id, v).then((ok) => !ok && setText((cur) => cur || v));
   };
-  const job = th.job;
+  const job = th.job ? topicText(th.job) : undefined;
   const viewJob = () => {
     const po = db.POSTS.find((x) => x.mine && (x.offerList || []).some((o) => o.by === id)) || db.POSTS.find((x) => x.client === id && db.myOffers[x.id]);
     const b = db.BOOKINGS.find((x) => (x.worker === id || x.client === id) && x.state !== 'confirmed');

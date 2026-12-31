@@ -18,6 +18,7 @@ import { working } from '../src/g/data';
 import { Face, T } from '../src/g/ui';
 import { BRAND, useG } from '../src/g/theme';
 import { tr } from '../src/logic/lang';
+import { topicText } from '../src/logic/when';
 
 const END = '#e5484d';
 const ANSWER = '#1f9d55';
@@ -259,7 +260,8 @@ export default function CallScreen() {
   const over = !!showRemote;
   const ink = over ? '#ffffff' : t.text;
   const soft = over ? 'rgba(255, 255, 255, 0.8)' : t.muted;
-  const topic = other ? THREADS()[other]?.job : '';
+  const about = other ? THREADS()[other]?.job : '';
+  const topic = about ? topicText(about) : '';
   const ringing = phase === 'calling' || phase === 'incoming';
 
   const Ctl = ({ icon, label, on, onPress, fill, big, turn, testID }: { icon: GIconName; label: string; on?: boolean; onPress: () => void; fill?: string; big?: boolean; turn?: boolean; testID?: string }) => {

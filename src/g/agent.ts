@@ -149,7 +149,7 @@ export function whyLocal(v: AgentView, o: AgentOffer): string {
       : others.some((x) => x.fit && x.amount > o.amount * 1.5 && (x.service_rating || x.rating || 0) > (o.service_rating || o.rating || 0))
         ? tr(' Best of {length} offers: a better-rated one costs much more.', { length: v.offers.length })
         : tr(' Best of {length} offers.', { length: v.offers.length });
-  return `${first}: ${bits.join(', ')}.${tail}`;
+  return `${first}${isFr() ? '\u00a0:' : ':'} ${bits.join(', ')}.${tail}`;
 }
 const WHY: Record<string, string> = {};
 /** The same, worded by the AI from the same facts (null when it can't be reached; the app's own sentence stays). */

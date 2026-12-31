@@ -23,6 +23,11 @@ export function whenText(when?: string | null): string {
   const i = w.indexOf(', ');
   return i < 0 ? tr(w) : `${tr(w.slice(0, i))}, ${hourFr(w.slice(i + 2))}`;
 }
+/** What a chat is about: "Kitchen tap", or "Kitchen tap · Today, 2 pm" once booked (the server writes it in English). */
+export function topicText(s: string): string {
+  const i = s.lastIndexOf(' · ');
+  return i < 0 ? s : `${s.slice(0, i)} · ${whenText(s.slice(i + 3))}`;
+}
 /** "2:05 pm", or "14:05" in French. */
 export function clock(ts: string | number | Date): string {
   const d = new Date(ts);

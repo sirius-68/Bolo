@@ -101,6 +101,6 @@ const CODES = Object.keys(CUR).join('|');
 /** Every price inside a sentence the server wrote ("… for EUR 80", "… for 5,500 FCFA"), said the way people do. */
 export function sayAll(s: string, fr = false): string {
   return s
-    .replace(new RegExp(`\\b(${CODES}) (\\d[\\d,]*)`, 'g'), (_, cur, n) => say(+n.replace(/,/g, ''), cur, fr))
+    .replace(new RegExp(`\\b(${CODES}) (\\d+(?:,\\d{3})*)`, 'g'), (_, cur, n) => say(+n.replace(/,/g, ''), cur, fr))
     .replace(/\b(\d{1,3}(?:,\d{3})+|\d+) FCFA\b/g, (_, n) => say(+n.replace(/,/g, ''), 'XAF', fr));
 }
