@@ -25,6 +25,22 @@ the earlier app used; everything on the phone is new.
 
 Screens use only `src/g` for their look, so every one works in dark and light.
 
+## Languages, countries and money
+
+- **Every text is written in English inside `tr('…')`.** Its French is a line in `src/lang/fr.ts`. After adding or changing a
+  text, run `node scripts/check-lang.mjs`: it names the lines that are missing. What the server writes (notifications,
+  messages from the agent) is stored in English and turned into French on reading: `supabase/functions/_shared/fr.ts`.
+- **The language** follows the phone and can be changed on the opening screen and in the "you" sheet. Emails, texts and
+  notifications follow it too.
+- **The country** comes from the phone (its clock, then its region) and is saved on the profile. People see workers and
+  requests of their own country, and those close by across a border.
+- **Prices are in the client's currency**, kept with the request; offers are made in the same one. Nothing is converted.
+  The list of currencies and their usual prices is `supabase/functions/_shared/money.ts`. Distances are in miles in the
+  United States and the United Kingdom.
+- **A new language** needs a file like `fr.ts`, its server texts, and a line in `src/logic/lang.ts`.
+
+The terms, the privacy policy and the account-deletion page are in `legal/` (its README says how to publish them).
+
 ## Screens (as in the canvas)
 
 Hiring: intro → where → home (big button) → listening or typing → workers found → profile → call / chat →

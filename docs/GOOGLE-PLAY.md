@@ -7,7 +7,7 @@
 
 ## The first upload
 1. Make the signing key (`docs/SIGNING.md`). Without it no file for Google Play is made.
-2. GitHub → Actions → Android → Run workflow, with "release" on. Take the `getit-google-play` file (`.aab`) from the run.
+2. GitHub → Actions → Android → Run workflow (leave "release" off unless you also want the download on GitHub). Take the `getit-google-play` file (`.aab`) from the run.
 3. In Play App Signing choose **"use my own key"** and give it the same key. Then people who installed getit from the website get their updates from Google Play too. If Google makes its own key, they would have to uninstall first.
 
 ## Links Google asks for
