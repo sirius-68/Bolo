@@ -19,12 +19,10 @@ import { openBook, openRequest } from '../../src/g/sheets';
 import { BRAND, GOOD, RED, useG } from '../../src/g/theme';
 import { goBack, tap } from '../../src/g/touch';
 import { Face, Link, T } from '../../src/g/ui';
+import { said, tr } from '../../src/logic/lang';
+import { clock } from '../../src/logic/when';
 
 type Act = { id: string; label: string; run: () => void; main?: boolean };
-const clock = (iso: string) => {
-  const d = new Date(iso);
-  return isNaN(+d) ? '' : d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).toLowerCase();
-};
 
 export default function Agent() {
   useLive();
@@ -95,12 +93,12 @@ export default function Agent() {
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 10 }}>
         {sending ? <ActivityIndicator color={BRAND} /> : null}
         <T testID="agent-starting" s={20} w={8} center>
-          {sending ? 'Sending your request…' : start.state === 'pro' ? 'You’ve used your 3 free tries' : 'getit couldn’t take this one'}
+          {sending ? tr('Sending your request…') : start.state === 'pro' ? tr('You’ve used your 3 free tries') : tr('getit couldn’t take this one')}
         </T>
         <T s={15} lh={1.5} c="muted" center>
-          {sending ? 'Then getit starts asking workers.' : start.state === 'pro' ? 'Your request was sent as an ordinary one: its offers show under Jobs.' : start.msg}
+          {sending ? tr('Then getit starts asking workers.') : start.state === 'pro' ? tr('Your request was sent as an ordinary one: its offers show under Jobs.') : start.msg}
         </T>
-        {!sending && start.post ? <Link testID="agent-plain" title="Open the request" onPress={() => router.replace(`/asked/${start.post}` as any)} /> : null}
+        {!sending && start.post ? <Link testID="agent-plain" title={tr('Open the request')} onPress={() => router.replace(`/asked/${start.post}` as any)} /> : null}
       </View>,
     );
   }
@@ -112,12 +110,12 @@ export default function Agent() {
         ) : (
           <>
             <T s={20} w={8} center>
-              {state === 'failed' ? 'We couldn’t reach getit right now' : po ? 'getit isn’t handling this request' : 'This request is closed'}
+              {state === 'failed' ? tr('We couldn’t reach getit right now') : po ? tr('getit isn’t handling this request') : tr('This request is closed')}
             </T>
             <T s={15} c="muted" center>
-              {state === 'failed' ? 'Check your connection. It keeps working for you meanwhile.' : po ? 'Its offers are under Jobs.' : 'Someone was booked, or it was cancelled.'}
+              {state === 'failed' ? tr('Check your connection. It keeps working for you meanwhile.') : po ? tr('Its offers are under Jobs.') : tr('Someone was booked, or it was cancelled.')}
             </T>
-            {po && state !== 'failed' ? <Link testID="agent-plain" title="Open the request" onPress={() => router.replace(`/asked/${po.id}` as any)} /> : null}
+            {po && state !== 'failed' ? <Link testID="agent-plain" title={tr('Open the request')} onPress={() => router.replace(`/asked/${po.id}` as any)} /> : null}
           </>
         )}
       </View>,
@@ -130,7 +128,7 @@ export default function Agent() {
   const book = (o: AgentOffer) => {
     const i = offerIndex(o);
     const by = localId(o);
-    if (i < 0 || !by) return (void refreshPosts(), toast('One moment, the offer is still loading'));
+    if (i < 0 || !by) return (void refreshPosts(), toast(tr('One moment, the offer is still loading')));
     openBook({ worker: by, need: v.title, service: v.service, postId: v.post, offer: i });
   };
   const run = async (f: (post: string) => Promise<AgentView | null>) => {
@@ -139,7 +137,7 @@ export default function Agent() {
     const x = await f(v.post);
     setBusy(false);
     if (x) take(x);
-    else toast('That didn’t go through. Check your connection and try again.');
+    else toast(tr('That didn’t go through. Check your connection and try again.'));
   };
   const rebrief = () => openRequest({ trade: v.trade, need: v.title, postId: v.post, agent: true, budget: v.budget, when: v.want, auto: v.auto });
   const callSomeone = () => router.push(`/workers?trade=${encodeURIComponent(v.trade)}&need=${encodeURIComponent(v.title)}${v.service ? `&service=${encodeURIComponent(v.service)}` : ''}` as any);
@@ -150,48 +148,48 @@ export default function Agent() {
     const o = v.offers.find((x) => x.id === v.pick);
     st = {
       good: true,
-      title: o ? `Booked ${fname(o.name)} for ${money(o.amount)}` : 'Booked',
-      sub: o ? `${fname(o.name)} can come ${low(whenText(o.when))}. Agree the exact place by chat or call.` : 'Your job is under Jobs.',
-      acts: v.booking ? [{ id: 'job', label: 'Open the job', main: true, run: () => router.replace(`/track/${v.booking}` as any) }] : [],
+      title: o ? tr('Booked {name} for {price}', { name: fname(o.name), price: money(o.amount, v.cur) }) : tr('Booked'),
+      sub: o ? tr('{name} can come {when}. Agree the exact place by chat or call.', { name: fname(o.name), when: low(whenText(o.when)) }) : tr('Your job is under Jobs.'),
+      acts: v.booking ? [{ id: 'job', label: tr('Open the job'), main: true, run: () => router.replace(`/track/${v.booking}` as any) }] : [],
     };
   } else if (v.state === 'pick' && pick) {
     const who = fname(pick.name);
     st = {
       good: true,
-      title: `Best offer: ${who}, ${money(pick.amount)}`,
+      title: tr('Best offer: {who}, {price}', { who, price: money(pick.amount, v.cur) }),
       sub: why || whyLocal(v, pick),
       acts: [
-        { id: 'book', label: `Book ${who}`, main: true, run: () => book(pick) },
-        { id: 'more', label: 'Look for a better one', run: () => void run(agentMore) },
+        { id: 'book', label: tr('Book {who}', { who }), main: true, run: () => book(pick) },
+        { id: 'more', label: tr('Look for a better one'), run: () => void run(agentMore) },
       ],
     };
   } else if (v.state === 'nobody') {
     st = {
-      title: v.offers.length ? 'No offer fits yet' : 'Nobody has answered yet',
-      sub: v.offers.length ? `${v.offers.length === 1 ? 'The offer so far is' : `The ${v.offers.length} offers so far are`} listed below. I can ask more ${many}, or you can change the budget or the time.` : `Your request stays open. I can ask more ${many}, or you can call one yourself.`,
+      title: v.offers.length ? tr('No offer fits yet') : tr('Nobody has answered yet'),
+      sub: v.offers.length ? tr('{x} listed below. I can ask more {many}, or you can change the budget or the time.', { x: v.offers.length === 1 ? tr('The offer so far is') : tr('The {length} offers so far are', { length: v.offers.length }), many }) : tr('Your request stays open. I can ask more {many}, or you can call one yourself.', { many }),
       acts: [
-        { id: 'more', label: 'Keep asking', main: true, run: () => void run(agentMore) },
-        { id: 'change', label: 'Change budget or time', run: rebrief },
-        { id: 'call', label: 'Call someone', run: callSomeone },
+        { id: 'more', label: tr('Keep asking'), main: true, run: () => void run(agentMore) },
+        { id: 'change', label: tr('Change budget or time'), run: rebrief },
+        { id: 'call', label: tr('Call someone'), run: callSomeone },
       ],
     };
   } else if (v.state === 'stopped') {
     st = {
-      title: 'You took over',
-      sub: v.offers.length ? 'The offers are yours to choose from. More workers can see your request now.' : 'More workers can see your request now. Offers show here and under Jobs.',
-      acts: [{ id: 'again', label: 'Let getit handle it again', run: rebrief }],
+      title: tr('You took over'),
+      sub: v.offers.length ? tr('The offers are yours to choose from. More workers can see your request now.') : tr('More workers can see your request now. Offers show here and under Jobs.'),
+      acts: [{ id: 'again', label: tr('Let getit handle it again'), run: rebrief }],
     };
   } else {
     const told = v.told;
     st = {
-      title: v.offers.length ? `${v.offers.length} ${v.offers.length === 1 ? 'offer' : 'offers'} so far` : told ? `Asked ${told} ${told === 1 ? v.trade.toLowerCase() : many}` : `Looking for ${many} near you`,
+      title: v.offers.length ? tr('{length} {offers} so far', { length: v.offers.length, offers: v.offers.length === 1 ? 'offer' : 'offers' }) : told ? tr('Asked {told} {x}', { told, x: told === 1 ? v.trade.toLowerCase() : many }) : tr('Looking for {many} near you', { many }),
       sub: waiting
-        ? `Waiting for ${waiting === 1 ? 'one worker' : `${waiting} workers`} to say whether your budget works. I’ll come back with the best offer.`
+        ? tr('Waiting for {x} to say whether your budget works. I’ll come back with the best offer.', { x: waiting === 1 ? tr('one worker') : tr('{waiting} workers', { waiting }) })
         : v.offers.length
-          ? `Comparing them${v.auto && v.budget ? ', and booking the best one when it fits' : ''}. A few more minutes for the others to answer.`
+          ? tr('Comparing them{x}. A few more minutes for the others to answer.', { x: v.auto && v.budget ? tr(', and booking the best one when it fits') : '' })
           : told
-            ? 'Those who do this kind of job were asked first. I ask more if they don’t answer. You can close getit: I’ll tell you.'
-            : 'Nobody nearby offers this yet. Your request stays open, and I’ll tell you when someone answers.',
+            ? tr('Those who do this kind of job were asked first. I ask more if they don’t answer. You can close getit: I’ll tell you.')
+            : tr('Nobody nearby offers this yet. Your request stays open, and I’ll tell you when someone answers.'),
       acts: [],
     };
   }
@@ -206,18 +204,18 @@ export default function Agent() {
   const active = v.state === 'asking' || v.state === 'pick' || v.state === 'nobody';
   const stop = () =>
     confirm({
-      title: 'Take over?',
-      text: 'getit stops comparing. Your request stays open, more workers see it, and you choose from the offers yourself.',
-      ok: 'Take over',
-      cancel: 'Let getit continue',
+      title: tr('Take over?'),
+      text: tr('getit stops comparing. Your request stays open, more workers see it, and you choose from the offers yourself.'),
+      ok: tr('Take over'),
+      cancel: tr('Let getit continue'),
       onOk: () => void run(agentStop),
     });
   const cancel = () =>
     confirm({
-      title: 'Cancel this request?',
-      text: v.offers.length ? 'The workers who sent a price are told.' : 'Workers stop seeing it.',
-      ok: 'Cancel request',
-      cancel: 'Keep it',
+      title: tr('Cancel this request?'),
+      text: v.offers.length ? tr('The workers who sent a price are told.') : tr('Workers stop seeing it.'),
+      ok: tr('Cancel request'),
+      cancel: tr('Keep it'),
       danger: true,
       onOk: () => {
         closeJob(v.post);
@@ -230,12 +228,12 @@ export default function Agent() {
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: ins.top + 16, paddingBottom: ins.bottom + 28 }}>
         <Top close />
         <View style={{ paddingTop: 14, paddingHorizontal: 20 }}>
-          <Kicker>getit is handling this</Kicker>
+          <Kicker>{tr('getit is handling this')}</Kicker>
           <T s={28} w={8} lh={1.15} ls={-0.6} style={{ marginTop: 4, marginBottom: 4 }}>
             {v.title}
           </T>
           <T testID="agent-brief" s={14} lh={1.45} c="muted">
-            {[v.service, v.budget ? `budget ${money(v.budget)}` : 'no budget set', WANT_TEXT[v.want], v.budget ? (v.auto ? 'books the best offer for you' : 'asks you before booking') : 'asks you before booking'].filter(Boolean).join(' · ')}
+            {[v.service ? tr(v.service) : '', v.budget ? tr('budget {price}', { price: money(v.budget, v.cur) }) : tr('no budget set'), tr(WANT_TEXT[v.want]), v.budget ? (v.auto ? tr('books the best offer for you') : tr('asks you before booking')) : tr('asks you before booking')].filter(Boolean).join(' · ')}
           </T>
         </View>
 
@@ -268,19 +266,17 @@ export default function Agent() {
         {v.offers.length ? (
           <>
             <T s={17} w={8} style={{ marginHorizontal: 20, marginTop: 22, marginBottom: 4 }}>
-              {v.offers.length === 1 ? 'The offer' : `All ${v.offers.length} offers`}
+              {v.offers.length === 1 ? tr('The offer') : tr('All {length} offers', { length: v.offers.length })}
             </T>
             {v.service ? (
-              <T s={13} lh={1.45} c="muted" style={{ marginHorizontal: 20, marginBottom: 6 }}>
-                Ratings are for {v.service.toLowerCase()} where a worker has some. Otherwise it says what they cover.
-              </T>
+              <T s={13} lh={1.45} c="muted" style={{ marginHorizontal: 20, marginBottom: 6 }}>{tr('Ratings are for {service} where a worker has some. Otherwise it says what they cover.', { service: v.service.toLowerCase() })}</T>
             ) : null}
             <View style={{ marginHorizontal: 16, borderRadius: 22, backgroundColor: t.card, borderWidth: 1, borderColor: t.line, paddingHorizontal: 14 }}>
               {v.offers.map((o, i) => {
                 const by = localId(o);
                 const chosen = o.id === v.pick;
                 return (
-                  <Pressable key={o.id} testID={`agent-offer-${i}`} accessibilityRole="button" accessibilityLabel={`See ${fname(o.name)}’s profile`} onPress={() => by && (tap(), router.push(`/profile/${by}${v.service ? `?service=${encodeURIComponent(v.service)}` : ''}` as any))} style={{ flexDirection: 'row', gap: 12, paddingVertical: 14, borderBottomWidth: i === v.offers.length - 1 ? 0 : 1, borderBottomColor: t.line }}>
+                  <Pressable key={o.id} testID={`agent-offer-${i}`} accessibilityRole="button" accessibilityLabel={tr('See {name}’s profile', { name: fname(o.name) })} onPress={() => by && (tap(), router.push(`/profile/${by}${v.service ? `?service=${encodeURIComponent(v.service)}` : ''}` as any))} style={{ flexDirection: 'row', gap: 12, paddingVertical: 14, borderBottomWidth: i === v.offers.length - 1 ? 0 : 1, borderBottomColor: t.line }}>
                     <Face name={o.name} photo={by ? db.P[by]?.photo : undefined} size={44} />
                     <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -290,25 +286,23 @@ export default function Agent() {
                         {o.verified ? <GIcon name="tick" size={15} /> : null}
                         <View style={{ flex: 1 }} />
                         <T s={15} w={8}>
-                          {money(o.amount)}
+                          {money(o.amount, v.cur)}
                         </T>
                       </View>
-                      <T s={13} c="muted">
-                        Can come {low(whenText(o.when))}
-                      </T>
+                      <T s={13} c="muted">{tr('Can come {when}', { when: low(whenText(o.when)) })}</T>
                       <T s={13} c="muted">
                         {offerRating(o, v.service)}
                       </T>
                       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 }}>
-                        {chosen ? tag(v.state === 'booked' ? 'Booked' : 'getit’s pick', t.accent) : null}
-                        {o.over ? tag('Above your budget', t.muted) : v.budget ? tag('Within budget', t.text) : null}
-                        {!o.over && !o.fit ? tag('Later than you wanted', t.muted) : null}
-                        {o.counter_state === 'asked' && o.counter ? tag(`Asked if ${money(o.counter)} works`, t.muted) : null}
-                        {o.counter_state === 'yes' ? tag('Agreed to your budget', t.text) : null}
-                        {o.counter_state === 'no' ? tag('Keeps their price', t.muted) : null}
-                        {v.service && o.does_service ? tag(`Does ${v.service.toLowerCase()}`, t.text) : null}
+                        {chosen ? tag(v.state === 'booked' ? tr('Booked') : tr('getit’s pick'), t.accent) : null}
+                        {o.over ? tag(tr('Above your budget'), t.muted) : v.budget ? tag(tr('Within budget'), t.text) : null}
+                        {!o.over && !o.fit ? tag(tr('Later than you wanted'), t.muted) : null}
+                        {o.counter_state === 'asked' && o.counter ? tag(tr('Asked if {price} works', { price: money(o.counter, v.cur) }), t.muted) : null}
+                        {o.counter_state === 'yes' ? tag(tr('Agreed to your budget'), t.text) : null}
+                        {o.counter_state === 'no' ? tag(tr('Keeps their price'), t.muted) : null}
+                        {v.service && o.does_service ? tag(tr('Does {service}', { service: v.service.toLowerCase() }), t.text) : null}
                       </View>
-                      {v.state !== 'booked' && !chosen ? <Link testID={`agent-book-${i}`} title={`Book ${fname(o.name)} instead`} h={36} onPress={() => book(o)} style={{ alignSelf: 'flex-start' }} /> : null}
+                      {v.state !== 'booked' && !chosen ? <Link testID={`agent-book-${i}`} title={tr('Book {name} instead', { name: fname(o.name) })} h={36} onPress={() => book(o)} style={{ alignSelf: 'flex-start' }} /> : null}
                     </View>
                   </Pressable>
                 );
@@ -317,9 +311,7 @@ export default function Agent() {
           </>
         ) : null}
 
-        <T s={17} w={8} style={{ marginHorizontal: 20, marginTop: 22, marginBottom: 6 }}>
-          What getit did
-        </T>
+        <T s={17} w={8} style={{ marginHorizontal: 20, marginTop: 22, marginBottom: 6 }}>{tr('What getit did')}</T>
         <View testID="agent-log" style={{ marginHorizontal: 16, borderRadius: 22, backgroundColor: t.card, borderWidth: 1, borderColor: t.line, paddingHorizontal: 16, paddingVertical: 6 }}>
           {[...v.log].reverse().map((s, i, all) => (
             <View key={s.k + i} style={{ flexDirection: 'row', gap: 12, paddingVertical: 10, borderBottomWidth: i === all.length - 1 ? 0 : 1, borderBottomColor: t.line }}>
@@ -328,11 +320,11 @@ export default function Agent() {
               </T>
               <View style={{ flex: 1 }}>
                 <T s={14} w={7} lh={1.4}>
-                  {s.t}
+                  {said(s.t)}
                 </T>
                 {s.s ? (
                   <T s={13} lh={1.45} c="muted" style={{ marginTop: 2 }}>
-                    {s.s}
+                    {said(s.s)}
                   </T>
                 ) : null}
               </View>
@@ -340,11 +332,11 @@ export default function Agent() {
           ))}
         </View>
         <T s={13} lh={1.45} c="muted" center style={{ marginHorizontal: 28, marginTop: 14 }}>
-          {v.tries.pro ? 'Included in your getit Pro.' : left ? `You have ${left} free ${left === 1 ? 'try' : 'tries'} left. A try is used only when getit comes back with an offer.` : 'You have used your 3 free tries. This request carries on as it is.'}
+          {v.tries.pro ? tr('Included in your getit Pro.') : left ? tr('You have {left} free {tries} left. A try is used only when getit comes back with an offer.', { left, tries: left === 1 ? 'try' : 'tries' }) : tr('You have used your 3 free tries. This request carries on as it is.')}
         </T>
         <View style={{ alignItems: 'center', marginTop: 6 }}>
-          {active ? <Link testID="agent-stop" title="Stop, I’ll choose myself" color="text" h={44} onPress={stop} /> : null}
-          {v.state !== 'booked' ? <Link testID="agent-cancel" title="Cancel request" color="text" h={44} onPress={cancel} /> : null}
+          {active ? <Link testID="agent-stop" title={tr('Stop, I’ll choose myself')} color="text" h={44} onPress={stop} /> : null}
+          {v.state !== 'booked' ? <Link testID="agent-cancel" title={tr('Cancel request')} color="text" h={44} onPress={cancel} /> : null}
         </View>
       </ScrollView>
     </View>

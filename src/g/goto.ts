@@ -7,11 +7,12 @@ import { bk } from '../logic/work';
 import { openChat, openRequestOf } from './nav';
 import { toast } from './notice';
 import { working } from './data';
+import { tr } from '../logic/lang';
 
 export function goTo(g: Go) {
   switch (g.k) {
     case 'job':
-      return postById(g.id) ? openRequestOf(g.id) : toast('This job is no longer open');
+      return postById(g.id) ? openRequestOf(g.id) : toast(tr('This job is no longer open'));
     case 'chat':
       return openChat(g.id);
     case 'profile':

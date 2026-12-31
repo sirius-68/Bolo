@@ -29,7 +29,7 @@ Deno.serve(async (req) => {
   const body = JSON.stringify({
     sender: (Deno.env.get('SMS_SENDER') || 'getit').slice(0, 11),
     recipient: phone,
-    content: `${otp} is your getit code. It works for 1 hour. Don't share it with anyone.`,
+    content: `${otp} is your getit code. Don't share it. / ${otp} est votre code getit. Ne le partagez pas.`,
     type: 'transactional',
   });
   const headers = { 'api-key': key, 'Content-Type': 'application/json', Accept: 'application/json' };

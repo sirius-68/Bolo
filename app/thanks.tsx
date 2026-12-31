@@ -11,6 +11,7 @@ import { Fact, Moment } from '../src/g/parts';
 import { openBook } from '../src/g/sheets';
 import { goHome } from '../src/g/touch';
 import { Big, Ghost } from '../src/g/ui';
+import { tr } from '../src/logic/lang';
 
 export default function Thanks() {
   useLive();
@@ -23,21 +24,21 @@ export default function Thanks() {
   return (
     <Moment
       icon="check"
-      title={`Thanks for rating ${f}`}
-      sub="Your rating helps people near you find good workers."
+      title={tr('Thanks for rating {f}', { f })}
+      sub={tr('Your rating helps people near you find good workers.')}
       foot={
         <>
           {p ? (
             <View style={{ flexDirection: 'row', gap: 10, marginBottom: 10 }}>
-              <Ghost testID="thanks-save" title={saved ? 'Saved' : `Save ${f}`} style={{ flex: 1 }} onPress={() => toggleSave(worker)} />
-              <Ghost testID="thanks-again" title="Book again" style={{ flex: 1 }} onPress={() => openBook({ worker, need: job?.title || '' })} />
+              <Ghost testID="thanks-save" title={saved ? tr('Saved') : tr('Save {f}', { f })} style={{ flex: 1 }} onPress={() => toggleSave(worker)} />
+              <Ghost testID="thanks-again" title={tr('Book again')} style={{ flex: 1 }} onPress={() => openBook({ worker, need: job?.title || '' })} />
             </View>
           ) : null}
-          <Big testID="thanks-done" title="Done" onPress={goHome} />
+          <Big testID="thanks-done" title={tr('Done')} onPress={goHome} />
         </>
       }
     >
-      {job ? <Fact label="Job closed today" value={job.title} sub={[p?.name, money(job.price)].filter(Boolean).join(' · ')} /> : null}
+      {job ? <Fact label={tr('Job closed today')} value={job.title} sub={[p?.name, money(job.price)].filter(Boolean).join(' · ')} /> : null}
     </Moment>
   );
 }

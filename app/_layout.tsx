@@ -32,6 +32,7 @@ import { router } from 'expo-router';
 import { GSheetHost, GStatusBar, gsheet } from '../src/g/ui';
 import { loadLook, useG } from '../src/g/theme';
 import { loadStarted } from '../src/g/data';
+import { loadLang, tr } from '../src/logic/lang';
 
 startMonitoring();
 
@@ -41,10 +42,10 @@ const UPDATE_URL = process.env.EXPO_PUBLIC_UPDATE_URL || 'https://github.com/sir
 async function checkVersion() {
   if (Platform.OS !== 'android' && Platform.OS !== 'ios') return;
   const msg = await updateRequired(Platform.OS, BUILD);
-  if (msg) return confirm({ title: 'Update getit', text: msg, ok: 'Update', cancel: 'Later', icon: 'download', onOk: () => Linking.openURL(UPDATE_URL).catch(() => {}) });
+  if (msg) return confirm({ title: tr('Update getit'), text: msg, ok: tr('Update'), cancel: tr('Later'), icon: 'download', onOk: () => Linking.openURL(UPDATE_URL).catch(() => {}) });
   // a notice from the getit team (for example planned maintenance)
   const note = await serviceNotice();
-  if (note) confirm({ title: 'A note from getit', text: note, ok: 'OK', icon: 'bell', onOk: () => {} });
+  if (note) confirm({ title: tr('A note from getit'), text: note, ok: tr('OK'), icon: 'bell', onOk: () => {} });
 }
 
 /** Shown instead of a broken screen. Plain parts only, so it can't break too.
@@ -89,15 +90,13 @@ export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Pro
   );
   return (
     <View style={{ flex: 1, backgroundColor: '#171615', padding: 24, paddingTop: 96, paddingBottom: 40 }}>
-      <Text style={{ color: '#fff', fontSize: 26, fontWeight: '800' }}>This screen hit a problem</Text>
-      <Text style={{ color: '#a0a0a8', fontSize: 15, lineHeight: 22, marginTop: 10 }}>
-        Sorry about that. Your account and your data are safe. {crashes > 1 ? 'It happened again, so try “Repair and restart”: it reloads everything fresh from getit.' : 'Try again, or go back to the home screen.'}
-      </Text>
+      <Text style={{ color: '#fff', fontSize: 26, fontWeight: '800' }}>{tr('This screen hit a problem')}</Text>
+      <Text style={{ color: '#a0a0a8', fontSize: 15, lineHeight: 22, marginTop: 10 }}>{tr('Sorry about that. Your account and your data are safe. {x}', { x: crashes > 1 ? tr('It happened again, so try “Repair and restart”: it reloads everything fresh from getit.') : tr('Try again, or go back to the home screen.') })}</Text>
       <View style={{ flex: 1 }} />
       <View style={{ gap: 12 }}>
-        {btn('Try again', () => void retry(), true)}
-        {btn('Go to home', home)}
-        {btn(busy ? 'Repairing…' : 'Repair and restart', repair)}
+        {btn(tr('Try again'), () => void retry(), true)}
+        {btn(tr('Go to home'), home)}
+        {btn(busy ? tr('Repairing…') : tr('Repair and restart'), repair)}
       </View>
       <Text selectable style={{ color: '#55555c', fontSize: 11, marginTop: 18 }} numberOfLines={2}>
         {String(error?.message || error).slice(0, 160)}
@@ -142,8 +141,8 @@ export default function Root() {
     const safety = setTimeout(go, 10000);
     (async () => {
       try {
-        // the look (dark or light) and whether the opening screen was already passed, before the first screen shows
-        await Promise.all([loadLook(), loadStarted()]);
+        // the language, the look (dark or light) and whether the opening screen was already passed, before the first screen shows
+        await Promise.all([loadLang(), loadLook(), loadStarted()]);
         // two starts in a row that didn't survive → skip the saved copy this time
         const skipped = await bootGuard();
         // a saved copy of a signed-in account means this phone has used getit before (What's new depends on it)

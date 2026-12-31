@@ -8,7 +8,7 @@ import { router } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { Image } from 'expo-image';
 import { db } from '../data/db';
-import { countryByIso } from '../data/countries';
+import { countryByIso, countryName } from '../data/countries';
 import { supabase } from '../lib/supabase';
 import { bump, useLive } from '../logic/live';
 import { P, THREADS, cityLabel, dayText, fname, postById } from '../logic/core';
@@ -41,7 +41,7 @@ import {
   trOther,
   updateJob,
 } from '../logic/work';
-import { WHENS, WHERES, Where, amount, areaLabel, hasArea, money, plural, titleOf, whenText, whereFor } from './data';
+import { WHENS, WHERES, Where, amount, areaLabel, hasArea, money, plural, titleOf, low, whenKey, whenText, whereFor } from './data';
 import { myServices, priceFor, serviceFor, servicesOf } from './services';
 import { WANT_OF, Want, agentLeft, agentRequest, agentStart } from './agent';
 import { GIcon, GIconName } from './icons';
@@ -52,6 +52,8 @@ import { withAccount } from './signin';
 import { RED, STAR, ft, useG } from './theme';
 import { tap } from './touch';
 import { Big, Face, Ghost, Input, Label, Link, MenuRow, Pill, Round, SheetFoot, T, gsheet } from './ui';
+import { said, tr } from '../logic/lang';
+import { curOf, homeExample, keep, known, leastOf, myCountry, myCur, num, phoneMoney, sign, townExample, usual } from '../logic/money';
 
 /** Close the sheet, then do something once it has slid away. */
 const then = (f: () => void) => {
@@ -126,17 +128,19 @@ function RequestSheet({ o }: { o: RequestFor }) {
   const [need, setNeed] = useState(old?.title || o.need);
   const [details, setDetails] = useState(old?.text || '');
   const [photo, setPhoto] = useState<string | null>(old?.photos?.[0] || null);
-  const [when, setWhen] = useState(o.when ? WHEN_OF[o.when] : old ? WHENS.find(([k]) => whenText(old.when) === k || old.when === k)?.[0] || '' : 'As soon as possible');
+  const [when, setWhen] = useState(o.when ? WHEN_OF[o.when] : old ? WHENS.find(([k]) => whenKey(old.when) === k || old.when === k)?.[0] || '' : 'As soon as possible');
   const [budget, setBudget] = useState(o.budget ? String(o.budget) : '');
   const [auto, setAuto] = useState(!!o.auto);
   const cap = +budget.replace(/[^\d]/g, '') || 0;
+  const cur = old ? curOf(old) : myCur();
+  const least = leastOf(cur);
   const [where, setWhere] = useState<Where>((old?.type as Where) && WHERES.some(([k]) => k === old?.type) ? (old!.type as Where) : whereFor(o.trade));
   const [busy, setBusy] = useState(false);
   // the service under the skill: read from the words, changed with a tap; none = any work of the skill
   const [service, setService] = useState<string | null>(old ? old.service || null : o.service ?? serviceFor(o.trade, o.need));
   const many = plural(o.trade);
   const place = hasArea() ? areaLabel() : '';
-  const ok = need.trim().length >= 3 && (where === 'online' || !!place) && (!o.agent || !budget.trim() || cap >= 100);
+  const ok = need.trim().length >= 3 && (where === 'online' || !!place) && (!o.agent || !budget.trim() || cap >= least);
   const form = (): JobForm => ({
     title: titleOf(need),
     text: details.trim(),
@@ -173,7 +177,7 @@ function RequestSheet({ o }: { o: RequestFor }) {
       gsheet.close();
       return void setTimeout(
         () =>
-          withAccount('let getit handle it', async () => {
+          withAccount(tr('let getit handle it'), async () => {
             // (someone who just signed in may have used their free tries on this account)
             const left = await agentLeft();
             if (left && !left.pro && left.used >= left.free) return openAgentPro();
@@ -187,7 +191,7 @@ function RequestSheet({ o }: { o: RequestFor }) {
     gsheet.close();
     setTimeout(
       () =>
-        withAccount('get prices', () => {
+        withAccount(tr('get prices'), () => {
           const job = postJob(form());
           router.push(`/asked/${job.id}` as any);
         }),
@@ -196,13 +200,13 @@ function RequestSheet({ o }: { o: RequestFor }) {
   };
   return (
     <View>
-      <H>{old ? 'Change your request' : o.agent ? `Let getit find your ${o.trade.toLowerCase()}` : `Get prices from ${many} near you`}</H>
-      <Sub>{old ? 'Workers who already have it see the new details.' : o.agent ? 'getit asks the best-fitting ones a few at a time, checks each price against your budget, and comes back with the best offer. You can take over at any moment.' : 'getit asks the closest ones first, then more if needed, and keeps you posted. You choose who to book.'}</Sub>
-      <Label>What you need</Label>
+      <H>{old ? tr('Change your request') : o.agent ? tr('Let getit find your {trade}', { trade: o.trade.toLowerCase() }) : tr('Get prices from {many} near you', { many })}</H>
+      <Sub>{old ? tr('Workers who already have it see the new details.') : o.agent ? tr('getit asks the best-fitting ones a few at a time, checks each price against your budget, and comes back with the best offer. You can take over at any moment.') : tr('getit asks the closest ones first, then more if needed, and keeps you posted. You choose who to book.')}</Sub>
+      <Label>{tr('What you need')}</Label>
       <Input testID="req-need" value={need} onChangeText={setNeed} maxLength={60} style={ft(16, 7, t.text)} />
       <View style={{ height: 14 }} />
-      <Label>Details (optional)</Label>
-      <Input testID="req-details" value={details} onChangeText={setDetails} placeholder="For example: water drips under the sink" maxLength={300} style={ft(15, 5, t.text)} />
+      <Label>{tr('Details (optional)')}</Label>
+      <Input testID="req-details" value={details} onChangeText={setDetails} placeholder={tr('For example: water drips under the sink')} maxLength={300} style={ft(15, 5, t.text)} />
       <Pressable
         testID="req-photo"
         accessibilityRole="button"
@@ -223,23 +227,21 @@ function RequestSheet({ o }: { o: RequestFor }) {
         )}
         <View style={{ flex: 1, gap: 2 }}>
           <T s={15} w={8}>
-            {photo ? 'Photo added · tap to remove' : 'Add a photo'}
+            {photo ? tr('Photo added · tap to remove') : tr('Add a photo')}
           </T>
-          <T s={13} c="muted">
-            A photo helps workers give the right price
-          </T>
+          <T s={13} c="muted">{tr('A photo helps workers give the right price')}</T>
         </View>
       </Pressable>
       {servicesOf(o.trade).length ? (
         <>
-          <Small>What kind of job? (optional)</Small>
+          <Small>{tr('What kind of job? (optional)')}</Small>
           <ServiceChips ids="req-svc" list={servicesOf(o.trade)} value={service} onChange={setService} />
           <T s={13} lh={1.45} c="muted" style={{ marginTop: 8 }}>
-            {service ? `${many.charAt(0).toUpperCase() + many.slice(1)} who do ${service.toLowerCase()} are asked first.` : `Not sure? Leave it: any ${o.trade.toLowerCase()} can answer.`}
+            {service ? tr('{x} who do {service} are asked first.', { x: many.charAt(0).toUpperCase() + many.slice(1), service: service.toLowerCase() }) : tr('Not sure? Leave it: any {trade} can answer.', { trade: o.trade.toLowerCase() })}
           </T>
         </>
       ) : null}
-      <Small>When?</Small>
+      <Small>{tr('When?')}</Small>
       <Wrap>
         {WHENS.map(([k]) => (
           <Opt key={k} testID={`req-when-${k}`} label={k} on={when === k} onPress={() => setWhen(k)} />
@@ -247,24 +249,24 @@ function RequestSheet({ o }: { o: RequestFor }) {
       </Wrap>
       {when ? (
         <T s={13} lh={1.45} c="muted" style={{ marginTop: 8 }}>
-          {WHENS.find(([k]) => k === when)?.[1]}
+          {tr(WHENS.find(([k]) => k === when)?.[1] || '')}
         </T>
       ) : null}
       {o.agent ? (
         <>
-          <Small>Your budget (optional)</Small>
-          <Input testID="req-budget" value={budget} onChangeText={(v) => setBudget(v.replace(/[^\d]/g, '').slice(0, 9))} placeholder="In FCFA, for example 5000" keyboardType="number-pad" style={ft(16, 7, t.text)} />
+          <Small>{tr('Your budget (optional)')}</Small>
+          <Input testID="req-budget" value={budget} onChangeText={(v) => setBudget(v.replace(/[^\d]/g, '').slice(0, 9))} placeholder={tr('For example: {price}', { price: money(usual(cur).base, cur) })} keyboardType="number-pad" style={ft(16, 7, t.text)} />
           <T s={13} lh={1.45} c="muted" style={{ marginTop: 8 }}>
-            {budget.trim() && cap < 100
-              ? 'That looks too low to be a budget.'
+            {budget.trim() && cap < least
+              ? tr('That looks too low to be a budget.')
               : cap
-                ? `Workers don’t see it. They name their price; when one is above ${money(cap)}, getit asks them once whether ${money(cap)} works.`
-                : 'With no budget, getit picks on who can come in time, their record for this kind of job, then price. It always asks you before booking.'}
+                ? tr('Workers don’t see it. They name their price; when one is above {price}, getit asks them once whether {price2} works.', { price: money(cap, cur), price2: money(cap, cur) })
+                : tr('With no budget, getit picks on who can come in time, their record for this kind of job, then price. It always asks you before booking.')}
           </T>
-          {cap >= 100 ? <SwitchCard testID="req-auto" title="Book the best offer for me" sub={`Only when it is within ${money(cap)} and in time. Otherwise getit shows you its pick and you decide.`} on={auto} onChange={setAuto} style={{ marginTop: 12 }} /> : null}
+          {cap >= least ? <SwitchCard testID="req-auto" title={tr('Book the best offer for me')} sub={tr('Only when it is within {price} and in time. Otherwise getit shows you its pick and you decide.', { price: money(cap, cur) })} on={auto} onChange={setAuto} style={{ marginTop: 12 }} /> : null}
         </>
       ) : null}
-      <Small>Where should it happen?</Small>
+      <Small>{tr('Where should it happen?')}</Small>
       <Wrap>
         {WHERES.map(([k, label]) => (
           <Opt key={k} testID={`req-where-${k}`} label={label} on={where === k} onPress={() => setWhere(k)} />
@@ -273,22 +275,20 @@ function RequestSheet({ o }: { o: RequestFor }) {
       {where !== 'online' && !place ? (
         <Pressable testID="req-area" accessibilityRole="button" onPress={() => openArea(() => openRequest({ ...o, need, service }))} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 16, backgroundColor: t.tabOn }}>
           <GIcon name="pin" size={18} color={t.accent} />
-          <T s={14} w={7} style={{ flex: 1 }}>
-            Choose your area first, so we ask people near you
-          </T>
+          <T s={14} w={7} style={{ flex: 1 }}>{tr('Choose your area first, so we ask people near you')}</T>
           <GIcon name="chev" size={16} color={t.accent} />
         </Pressable>
       ) : (
         <Hint icon="pin" style={{ marginTop: 14 }}>
-          {where === 'online' ? 'You work together by chat and calls on getit. Agree the price before any work starts.' : `Workers only see “${place}” until you book one of them. You give the exact place by chat or call.`}
+          {where === 'online' ? tr('You work together by chat and calls on getit. Agree the price before any work starts.') : tr('Workers only see “{place}” until you book one of them. You give the exact place by chat or call.', { place })}
         </Hint>
       )}
       <SheetFoot>
         {/* no area yet: the button says so and opens the area picker (the reason may be out of sight) */}
         {where !== 'online' && !place ? (
-          <Big testID="req-send" title="Choose your area to continue" quiet={need.trim().length < 3} onPress={() => need.trim().length >= 3 && openArea(() => openRequest({ ...o, need, service }))} />
+          <Big testID="req-send" title={tr('Choose your area to continue')} quiet={need.trim().length < 3} onPress={() => need.trim().length >= 3 && openArea(() => openRequest({ ...o, need, service }))} />
         ) : (
-          <Big testID="req-send" title={old ? 'Save changes' : o.agent ? 'Start' : `Ask ${many} near you`} loading={busy} quiet={!ok} onPress={send} />
+          <Big testID="req-send" title={old ? tr('Save changes') : o.agent ? tr('Start') : tr('Ask {many} near you', { many })} loading={busy} quiet={!ok} onPress={send} />
         )}
       </SheetFoot>
     </View>
@@ -305,19 +305,19 @@ function AgentProSheet() {
   const ask = async () => {
     if (busy) return;
     setBusy(true);
-    const { error } = await supabase.from('feedback').insert({ topic: 'account', body: 'I’d like getit Pro, to keep using the agent that finds and compares offers for me.', app_version: `${process.env.EXPO_PUBLIC_BUILD || 'dev'}` });
+    const { error } = await supabase.from('feedback').insert({ topic: 'account', body: tr('I’d like getit Pro, to keep using the agent that finds and compares offers for me.'), app_version: `${process.env.EXPO_PUBLIC_BUILD || 'dev'}` });
     setBusy(false);
     if (error) return toast(friendly(error));
     gsheet.close();
-    toast('Sent. We answer in your Inbox, under Updates');
+    toast(tr('Sent. We answer in your Inbox, under Updates'));
   };
   return (
     <View>
-      <H>You’ve used your 3 free tries</H>
-      <Sub mb={12}>The agent that asks, compares and comes back with the best offer is part of getit Pro.</Sub>
-      <Hint icon="shield">Pro can’t be bought in the app yet. Tell us you want it and a person at getit answers you. Asking for prices yourself stays free, as always.</Hint>
-      <Big testID="pro-ask" title="Tell getit I want Pro" loading={busy} onPress={ask} style={{ marginTop: 18 }} />
-      <Link testID="pro-later" title="Not now" color="text" onPress={() => gsheet.close()} style={{ alignSelf: 'center', marginTop: 4 }} />
+      <H>{tr('You’ve used your 3 free tries')}</H>
+      <Sub mb={12}>{tr('The agent that asks, compares and comes back with the best offer is part of getit Pro.')}</Sub>
+      <Hint icon="shield">{tr('Pro can’t be bought in the app yet. Tell us you want it and a person at getit answers you. Asking for prices yourself stays free, as always.')}</Hint>
+      <Big testID="pro-ask" title={tr('Tell getit I want Pro')} loading={busy} onPress={ask} style={{ marginTop: 18 }} />
+      <Link testID="pro-later" title={tr('Not now')} color="text" onPress={() => gsheet.close()} style={{ alignSelf: 'center', marginTop: 4 }} />
     </View>
   );
 }
@@ -336,7 +336,7 @@ export type BookFor = {
 /** "Book Emmanuel?": what, when and the price, then one button. An offer is booked at once;
     someone you agreed with by call or chat gets the booking to accept. */
 export function openBook(o: BookFor) {
-  withAccount(`book ${fname(P(o.worker).name)}`, () => gsheet.show(() => <BookSheet o={o} />));
+  withAccount(tr('book {name}', { name: fname(P(o.worker).name) }), () => gsheet.show(() => <BookSheet o={o} />));
 }
 function BookSheet({ o }: { o: BookFor }) {
   const t = useG();
@@ -369,50 +369,44 @@ function BookSheet({ o }: { o: BookFor }) {
       }, 250);
       return;
     }
-    if (need.trim().length < 3) return toast('Say what the job is, in a few words');
+    if (need.trim().length < 3) return toast(tr('Say what the job is, in a few words'));
     Keyboard.dismiss();
-    sendHireRequest(o.worker, titleOf(need), price ? `XAF ${(+price).toLocaleString('en-US')}` : 'Agreed by call', when, service);
+    sendHireRequest(o.worker, titleOf(need), price ? keep(+price, myCur()) : 'Agreed by call', when, service);
     then(() => openChat(o.worker));
   };
   return (
     <View>
-      <H>Book {f}?</H>
+      <H>{tr('Book {f}?', { f })}</H>
       {off ? (
-        <Details sheet style={{ marginTop: 14 }} rows={[['What', po?.title], ...(po?.service ? ([['Service', po.service]] as [string, string][]) : []), ['When', whenText(off.when)], ['Price', money(off.price)]]} />
+        <Details sheet style={{ marginTop: 14 }} rows={[[tr('What'), po?.title], ...(po?.service ? ([[tr('Service'), tr(po.service)]] as [string, string][]) : []), [tr('When'), whenText(off.when)], [tr('Price'), money(off.price)]]} />
       ) : (
         <>
-          <Sub>{f} gets the booking and accepts it. Then you can follow the job, chat and rate it.</Sub>
-          <Label>What</Label>
-          <Input testID="book-need" value={need} onChangeText={setNeed} placeholder="For example: fix a leaking sink" maxLength={60} />
+          <Sub>{tr('{f} gets the booking and accepts it. Then you can follow the job, chat and rate it.', { f })}</Sub>
+          <Label>{tr('What')}</Label>
+          <Input testID="book-need" value={need} onChangeText={setNeed} placeholder={tr('For example: fix a leaking sink')} maxLength={60} />
           {theirs.length > 1 ? (
             <>
-              <Small>Which of {f}’s services is it?</Small>
+              <Small>{tr('Which of {f}’s services is it?', { f })}</Small>
               <ServiceChips ids="book-svc" list={theirs} value={service} onChange={setService} />
-              <T s={13} lh={1.45} c="muted" style={{ marginTop: 8 }}>
-                Your rating afterwards counts for this service.
-              </T>
+              <T s={13} lh={1.45} c="muted" style={{ marginTop: 8 }}>{tr('Your rating afterwards counts for this service.')}</T>
             </>
           ) : null}
-          <Small>When</Small>
+          <Small>{tr('When')}</Small>
           <Wrap>
             {['Today', 'Tomorrow', 'This week'].map((k) => (
               <Opt key={k} testID={`book-when-${k}`} label={k} on={when === k} onPress={() => setWhen(k)} />
             ))}
           </Wrap>
-          <Small>The price you agreed (optional)</Small>
+          <Small>{tr('The price you agreed (optional)')}</Small>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <Input testID="book-price" value={price} onChangeText={(v) => setPrice(v.replace(/[^\d]/g, ''))} placeholder="0" keyboardType="number-pad" maxLength={8} style={{ flex: 1 }} />
-            <T s={14} w={7} c="muted">
-              FCFA
-            </T>
+            <T s={14} w={7} c="muted">{sign(myCur())}</T>
           </View>
         </>
       )}
-      <Hint icon="wallet" style={{ marginTop: 14 }}>
-        You pay {f} directly when the job is done, in cash or by Mobile Money. getit takes nothing.
-      </Hint>
-      <Big testID="book-ok" title={`Book ${f}`} loading={busy} onPress={book} style={{ marginTop: 18 }} />
-      <Link testID="book-no" title="Not yet" color="text" h={48} style={{ marginTop: 6 }} onPress={() => gsheet.close()} />
+      <Hint icon="wallet" style={{ marginTop: 14 }}>{phoneMoney() ? tr('You pay {f} directly when the job is done, in cash or by Mobile Money. getit takes nothing.', { f }) : tr('You pay {f} directly when the job is done, in cash or by bank transfer. getit takes nothing.', { f })}</Hint>
+      <Big testID="book-ok" title={tr('Book {f}', { f })} loading={busy} onPress={book} style={{ marginTop: 18 }} />
+      <Link testID="book-no" title={tr('Not yet')} color="text" h={48} style={{ marginTop: 6 }} onPress={() => gsheet.close()} />
     </View>
   );
 }
@@ -426,15 +420,11 @@ export function openAfterCall(worker: string, need = '') {
     <View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <Face name={p.name} photo={p.photo} size={52} />
-        <T s={22} w={8} lh={1.25} ls={-0.4} style={{ flex: 1 }}>
-          How did the call with {f} go?
-        </T>
+        <T s={22} w={8} lh={1.25} ls={-0.4} style={{ flex: 1 }}>{tr('How did the call with {f} go?', { f })}</T>
       </View>
-      <T s={14} lh={1.5} c="muted" style={{ marginTop: 10, marginBottom: 18 }}>
-        If you agreed on the job, book it here. You can follow it, chat and rate it afterwards.
-      </T>
-      <Big testID="aftercall-book" title={`We agreed · book ${f}`} onPress={() => then(() => openBook({ worker, need }))} />
-      <Ghost testID="aftercall-no" title="Not this time" style={{ marginTop: 10 }} onPress={() => gsheet.close()} />
+      <T s={14} lh={1.5} c="muted" style={{ marginTop: 10, marginBottom: 18 }}>{tr('If you agreed on the job, book it here. You can follow it, chat and rate it afterwards.')}</T>
+      <Big testID="aftercall-book" title={tr('We agreed · book {f}', { f })} onPress={() => then(() => openBook({ worker, need }))} />
+      <Ghost testID="aftercall-no" title={tr('Not this time')} style={{ marginTop: 10 }} onPress={() => gsheet.close()} />
     </View>
   ));
 }
@@ -455,7 +445,7 @@ function RateSheet({ id, after }: { id: string; after?: (stars: number) => void 
   const [text, setText] = useState('');
   // a job that named no service, with a worker who lists some: the client can say which one it was
   const [svc, setSvc] = useState<string | null>(null);
-  if (!b) return <H>This job is no longer here</H>;
+  if (!b) return <H>{tr('This job is no longer here')}</H>;
   const other = trOther(b);
   const p = P(other);
   const f = fname(p.name);
@@ -466,41 +456,41 @@ function RateSheet({ id, after }: { id: string; after?: (stars: number) => void 
       <View style={{ alignItems: 'center' }}>
         <Face name={p.name} photo={p.photo} size={64} />
         <T s={24} w={8} ls={-0.5} center style={{ marginTop: 12 }}>
-          {iWork ? `How was ${f} as a client?` : `How did ${f} do?`}
+          {iWork ? tr('How was {f} as a client?', { f }) : tr('How did {f} do?', { f })}
         </T>
         {/* what the stars are for: this job, and (for a worker) this service only */}
         <T testID="rate-for" s={14} lh={1.45} c="muted" center style={{ marginTop: 6, maxWidth: 300 }}>
-          {iWork ? `For “${b.title}”. It shows on ${f}’s profile as a client.` : b.service || svc ? `For “${b.title}”. Your stars count for ${f}’s ${(b.service || svc)!.toLowerCase()} rating.` : theirs.length ? `For “${b.title}”. With no service chosen, your stars count for ${f}’s other jobs.` : `For “${b.title}”.`}
+          {iWork ? tr('For “{title}”. It shows on {f}’s profile as a client.', { title: b.title, f }) : b.service || svc ? tr('For “{title}”. Your stars count for {f}’s {x} rating.', { title: b.title, f, x: (b.service || svc)!.toLowerCase() }) : theirs.length ? tr('For “{title}”. With no service chosen, your stars count for {f}’s other jobs.', { title: b.title, f }) : tr('For “{title}”.', { title: b.title })}
         </T>
         <View style={{ flexDirection: 'row', gap: 6, marginTop: 14 }}>
           {[1, 2, 3, 4, 5].map((n) => (
-            <Pressable key={n} testID={`rate-${n}`} accessibilityRole="button" accessibilityLabel={`${n} ${n === 1 ? 'star' : 'stars'}`} accessibilityState={{ selected: n <= stars }} onPress={() => (tap(), setStars(n))} style={{ width: 52, height: 52, alignItems: 'center', justifyContent: 'center' }}>
+            <Pressable key={n} testID={`rate-${n}`} accessibilityRole="button" accessibilityLabel={tr('{n} {stars}', { n, stars: n === 1 ? 'star' : 'stars' })} accessibilityState={{ selected: n <= stars }} onPress={() => (tap(), setStars(n))} style={{ width: 52, height: 52, alignItems: 'center', justifyContent: 'center' }}>
               <GIcon name="star" size={40} color={n <= stars ? STAR : t.line} />
             </Pressable>
           ))}
         </View>
         <T s={15} w={8} c="accent" style={{ marginTop: 4 }}>
-          {WORDS[stars]}
+          {tr(WORDS[stars])}
         </T>
       </View>
       {theirs.length ? (
         <>
-          <Small mt={18}>Which of {f}’s services was it? (optional)</Small>
+          <Small mt={18}>{tr('Which of {f}’s services was it? (optional)', { f })}</Small>
           <ServiceChips ids="rate-svc" list={theirs} value={svc} onChange={setSvc} />
         </>
       ) : null}
-      <Small mt={18}>{stars && stars < 3 ? 'What went wrong?' : 'What went well?'}</Small>
+      <Small mt={18}>{stars && stars < 3 ? tr('What went wrong?') : tr('What went well?')}</Small>
       <Wrap>
         {(iWork ? TAGS_CLIENT : TAGS_WORKER).map((n) => (
           <Opt key={n} label={n} on={tags.includes(n)} onPress={() => setTags(tags.includes(n) ? tags.filter((x) => x !== n) : [...tags, n])} />
         ))}
       </Wrap>
       <View style={{ height: 16 }} />
-      <Label>Anything else? (optional)</Label>
-      <Input testID="rate-text" value={text} onChangeText={setText} placeholder="A few words for others" maxLength={300} style={ft(15, 5, t.text)} />
+      <Label>{tr('Anything else? (optional)')}</Label>
+      <Input testID="rate-text" value={text} onChangeText={setText} placeholder={tr('A few words for others')} maxLength={300} style={ft(15, 5, t.text)} />
       <Big
         testID="rate-send"
-        title="Send"
+        title={tr('Send')}
         quiet={!stars}
         style={{ marginTop: 18 }}
         onPress={() => {
@@ -521,22 +511,22 @@ export function openProblem(bookingId: string) {
 function ProblemSheet({ id }: { id: string }) {
   const b = bk(id);
   const [pick, setPick] = useState(PROBLEMS[0]);
-  if (!b) return <H>This job is no longer here</H>;
+  if (!b) return <H>{tr('This job is no longer here')}</H>;
   const f = fname(P(b.worker).name);
   return (
     <View>
-      <H>What’s wrong?</H>
-      <Sub mb={12}>{f} sees this straight away. Don’t pay until it’s sorted.</Sub>
+      <H>{tr('What’s wrong?')}</H>
+      <Sub mb={12}>{tr('{f} sees this straight away. Don’t pay until it’s sorted.', { f })}</Sub>
       {PROBLEMS.map((n) => (
         <RadioRow key={n} testID={`problem-${n}`} label={n} on={pick === n} onPress={() => setPick(n)} />
       ))}
       <Big
         testID="problem-send"
-        title={`Tell ${f}`}
+        title={tr('Tell {f}', { f })}
         style={{ marginTop: 18 }}
         onPress={() => {
           reportIssue(b.id);
-          void sendText(b.worker, `There’s a problem with the job: ${pick.charAt(0).toLowerCase() + pick.slice(1)}.`);
+          void sendText(b.worker, tr('There’s a problem with the job: {x}.', { x: low(tr(pick)) }));
           gsheet.close();
         }}
       />
@@ -554,14 +544,14 @@ function CancelSheet({ id }: { id: string }) {
   const b = bk(id);
   const [why, setWhy] = useState('');
   const [busy, setBusy] = useState(false);
-  if (!b) return <H>This job is no longer here</H>;
+  if (!b) return <H>{tr('This job is no longer here')}</H>;
   const iWork = b.worker === 'me';
   const other = trOther(b);
   const f = fname(P(other).name);
   return (
     <View>
-      <H>Cancel this job?</H>
-      <Sub mb={14}>{f} is told straight away. Why are you cancelling?</Sub>
+      <H>{tr('Cancel this job?')}</H>
+      <Sub mb={14}>{tr('{f} is told straight away. Why are you cancelling?', { f })}</Sub>
       <Wrap>
         {(iWork ? WHY_WORKER : WHY_CLIENT).map((n) => (
           <Pill key={n} testID={`cancel-${n}`} label={n} on={why === n} onPress={() => setWhy(n)} />
@@ -569,19 +559,19 @@ function CancelSheet({ id }: { id: string }) {
       </Wrap>
       <Big
         testID="cancel-ok"
-        title="Cancel the job"
+        title={tr('Cancel the job')}
         danger
         loading={busy}
         style={{ marginTop: 20 }}
         onPress={async () => {
           setBusy(true);
-          if (why) void sendText(other, `I had to cancel the job (${why.charAt(0).toLowerCase() + why.slice(1)}).`);
+          if (why) void sendText(other, tr('I had to cancel the job ({x}).', { x: low(tr(why)) }));
           await cancelBooking(b.id);
           gsheet.close();
           setTimeout(() => router.replace(`/cancelled?who=${encodeURIComponent(other)}&need=${encodeURIComponent(b.title)}&work=${iWork ? 1 : ''}` as any), 240);
         }}
       />
-      <Link testID="cancel-keep" title="Keep the job" color="text" h={48} style={{ marginTop: 6 }} onPress={() => gsheet.close()} />
+      <Link testID="cancel-keep" title={tr('Keep the job')} color="text" h={48} style={{ marginTop: 6 }} onPress={() => gsheet.close()} />
     </View>
   );
 }
@@ -597,8 +587,9 @@ function OfferSheet({ o }: { o: { postId?: string; chat?: string } }) {
   const who = po?.client || o.chat || '';
   const f = fname(P(who)?.name || '');
   // my own price for this kind of job, when I gave one
-  const forSvc = po?.service ? priceFor(db.PR.services, po.service) : 0;
-  const mine = forSvc ? { price: forSvc } : (db.PR.services || []).find((s) => s && +s.price > 0);
+  const cur = po ? curOf(po) : myCur();
+  const forSvc = po?.service ? priceFor(db.PR.services, po.service, cur) : 0;
+  const mine = forSvc ? { price: forSvc } : (db.PR.services || []).find((s) => s && +s.price > 0 && known(s.cur) === cur);
   // the field starts empty, so what is typed is exactly the price; the usual price is one of the chips below
   const [price, setPrice] = useState('');
   const [when, setWhen] = useState(po?.urgent ? 'Now' : 'Today');
@@ -607,8 +598,9 @@ function OfferSheet({ o }: { o: { postId?: string; chat?: string } }) {
   // a price sent in chat: which of my services it is for (a request already says its own)
   const mineNames = myServices().map((x) => x.skill);
   const [svc, setSvc] = useState<string | null>(mineNames.length === 1 ? mineNames[0] : null);
-  const base = amount(mine?.price) || amount(price) || 5000;
-  const chips = [...new Set([0.8, 1, 1.25, 1.5].map((k) => Math.max(500, Math.round((base * k) / 500) * 500)))];
+  const { base: common, step } = usual(cur);
+  const base = amount(mine?.price) || amount(price) || common;
+  const chips = [...new Set([0.8, 1, 1.25, 1.5].map((k) => Math.max(step, Math.round((base * k) / step) * step)))];
   const n = amount(price);
   const send = () => {
     if (!n) return;
@@ -620,48 +612,46 @@ function OfferSheet({ o }: { o: { postId?: string; chat?: string } }) {
       sendOffer(po.id, String(n), time ? dayText('Today', time) : key, note, null);
       return then(() => router.replace(`/wsent?id=${po.id}` as any));
     }
-    if (job.trim().length < 3) return toast('Say what the job is, in a few words');
+    if (job.trim().length < 3) return toast(tr('Say what the job is, in a few words'));
     sendQuote(who, titleOf(job), String(n), time ? dayText('Today', time) : key, 'worker', svc);
     gsheet.close();
   };
   return (
     <View>
-      <H>Your price{f ? ` for ${f}` : ''}</H>
+      <H>{tr('Your price{x}', { x: f ? tr(' for {f}', { f }) : '' })}</H>
       {!po ? (
         <>
           <View style={{ height: 14 }} />
-          <Label>The job</Label>
-          <Input testID="offer-job" value={job} onChangeText={setJob} placeholder="For example: fix a leaking sink" maxLength={60} />
+          <Label>{tr('The job')}</Label>
+          <Input testID="offer-job" value={job} onChangeText={setJob} placeholder={tr('For example: fix a leaking sink')} maxLength={60} />
           {mineNames.length > 1 ? (
             <>
-              <Small>Which of your services is it?</Small>
+              <Small>{tr('Which of your services is it?')}</Small>
               <ServiceChips ids="offer-svc" list={mineNames} value={svc} onChange={setSvc} />
             </>
           ) : null}
         </>
       ) : po.service ? (
         <T s={13} w={7} c="muted" style={{ marginTop: 10 }}>
-          {`For: ${po.service}${forSvc ? ` · you list it from ${forSvc.toLocaleString('en-US')} FCFA` : mineNames.length && !mineNames.some((x) => x.toLowerCase() === po.service!.toLowerCase()) ? ' · not one of your listed services' : ''}`}
+          {tr('For: {service}{x}', { service: po.service, x: forSvc ? tr(' · you list it from {price}', { price: money(forSvc, cur) }) : mineNames.length && !mineNames.some((x) => x.toLowerCase() === po.service!.toLowerCase()) ? tr(' · not one of your listed services') : '' })}
         </T>
       ) : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14, height: 64, paddingHorizontal: 18, borderRadius: 20, backgroundColor: t.card2, borderWidth: 2, borderColor: RED }}>
-        <Input testID="offer-price" accessibilityLabel="Your price in FCFA" value={price ? (+price).toLocaleString('en-US') : ''} onChangeText={(v) => setPrice(v.replace(/[^\d]/g, '').slice(0, 8))} placeholder="0" keyboardType="number-pad" autoFocus style={[ft(28, 8, t.text), { flex: 1, height: 60, borderWidth: 0, backgroundColor: 'transparent', paddingHorizontal: 0 }]} />
-        <T s={16} w={8} c="muted">
-          FCFA
-        </T>
+        <Input testID="offer-price" accessibilityLabel={tr('Your price in {unit}', { unit: sign(cur) })} value={price ? num(+price) : ''} onChangeText={(v) => setPrice(v.replace(/[^\d]/g, '').slice(0, 8))} placeholder="0" keyboardType="number-pad" autoFocus style={[ft(28, 8, t.text), { flex: 1, height: 60, borderWidth: 0, backgroundColor: 'transparent', paddingHorizontal: 0 }]} />
+        <T s={16} w={8} c="muted">{sign(cur)}</T>
       </View>
       {/* a typo can add zeros: say the number in words when it is far above the usual */}
-      {n >= 1000000 || (amount(mine?.price) > 0 && n >= 10 * amount(mine?.price)) ? (
+      {n >= common * 200 || (amount(mine?.price) > 0 && n >= 10 * amount(mine?.price)) ? (
         <T testID="offer-big" s={13} w={7} c="danger" style={{ marginTop: 6 }}>
-          {`That’s ${money(String(n))}. Check the number before you send it.`}
+          {tr('That’s {price}. Check the number before you send it.', { price: money(n, cur) })}
         </T>
       ) : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
         {chips.map((c) => (
-          <Opt key={c} label={c.toLocaleString('en-US')} on={n === c} onPress={() => setPrice(String(c))} />
+          <Opt key={c} label={num(c)} on={n === c} onPress={() => setPrice(String(c))} />
         ))}
       </View>
-      <Small mt={18}>When can you come?</Small>
+      <Small mt={18}>{tr('When can you come?')}</Small>
       <Wrap>
         {['Now', 'In 1 hour', 'Today', 'Tomorrow'].map((k) => (
           <Opt key={k} testID={`offer-when-${k}`} label={k} on={when === k} onPress={() => setWhen(k)} />
@@ -670,11 +660,11 @@ function OfferSheet({ o }: { o: { postId?: string; chat?: string } }) {
       {po ? (
         <>
           <View style={{ height: 16 }} />
-          <Label>A short note (optional)</Label>
-          <Input testID="offer-note" value={note} onChangeText={setNote} placeholder="For example: I have the parts" maxLength={200} style={ft(15, 5, t.text)} />
+          <Label>{tr('A short note (optional)')}</Label>
+          <Input testID="offer-note" value={note} onChangeText={setNote} placeholder={tr('For example: I have the parts')} maxLength={200} style={ft(15, 5, t.text)} />
         </>
       ) : null}
-      <Big testID="offer-send" title={n ? `Send ${money(String(n))}` : 'Send offer'} quiet={!n} onPress={send} style={{ marginTop: 18 }} />
+      <Big testID="offer-send" title={n ? tr('Send {price}', { price: money(n, cur) }) : tr('Send offer')} quiet={!n} onPress={send} style={{ marginTop: 18 }} />
     </View>
   );
 }
@@ -707,6 +697,8 @@ function AreaSheet({ after }: { after?: () => void }) {
     };
   }, [typed]);
   const city = cityLabel();
+  // the region, and the country when it isn't mine (there is a Valencia in Spain and one in Venezuela)
+  const where = (p: Place) => [p.region !== p.city ? p.region : '', p.iso && p.iso !== myCountry() ? countryName(p.iso) : ''].filter(Boolean).join(', ');
   const saveHome = () => {
     const h = home.trim().replace(/\s+/g, ' ');
     if (h !== (db.PR.area?.home || '')) {
@@ -725,26 +717,26 @@ function AreaSheet({ after }: { after?: () => void }) {
     setErr('');
     const p = await gpsCity();
     setBusy(false);
-    if (typeof p === 'string') return setErr(p === 'off' ? 'Location is off on this phone. Turn it on, or type your town below.' : p === 'unknown' ? 'We couldn’t find where you are. Type your town below.' : 'getit isn’t allowed to use your location. Type your town below, or allow it in your phone’s settings.');
+    if (typeof p === 'string') return setErr(p === 'off' ? tr('Location is off on this phone. Turn it on, or type your town below.') : p === 'unknown' ? tr('We couldn’t find where you are. Type your town below.') : tr('getit isn’t allowed to use your location. Type your town below, or allow it in your phone’s settings.'));
     setQ('');
   };
   return (
     <View>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <H>Your area</H>
-        <Round icon="x" label="Close" bg={t.card2} onPress={() => (saveHome(), gsheet.close())} />
+        <H>{tr('Your area')}</H>
+        <Round icon="x" label={tr('Close')} bg={t.card2} onPress={() => (saveHome(), gsheet.close())} />
       </View>
-      <Sub>getit shows people near you. Others only ever see your area, never your address.</Sub>
+      <Sub>{tr('getit shows people near you. Others only ever see your area, never your address.')}</Sub>
       <Pressable testID="area-here" accessibilityRole="button" onPress={() => (tap(), void here())} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 18, backgroundColor: t.tabOn }}>
         <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: RED, alignItems: 'center', justifyContent: 'center' }}>
           <GIcon name="pin" size={20} color="#ffffff" />
         </View>
         <View style={{ flex: 1 }}>
           <T s={15} w={8}>
-            {busy ? 'Finding you…' : 'Use where I am now'}
+            {busy ? tr('Finding you…') : tr('Use where I am now')}
           </T>
           <T s={13} c="muted" lines={1}>
-            {city ? `Now: ${city}${db.user.country && countryByIso(db.user.country) ? ', ' + countryByIso(db.user.country)!.name : ''}` : 'Found from your phone'}
+            {city ? tr('Now: {city}{x}', { city, x: db.user.country && countryByIso(db.user.country) ? ', ' + countryName(db.user.country) : '' }) : tr('Found from your phone')}
           </T>
         </View>
       </Pressable>
@@ -754,8 +746,8 @@ function AreaSheet({ after }: { after?: () => void }) {
         </T>
       ) : null}
       <View style={{ height: 16 }} />
-      <Label>Or type your town or city</Label>
-      <Input testID="area-city" value={q} onChangeText={setQ} placeholder={city || 'For example: Buea'} autoCapitalize="words" autoCorrect={false} returnKeyType="search" />
+      <Label>{tr('Or type your town or city')}</Label>
+      <Input testID="area-city" value={q} onChangeText={setQ} placeholder={city || tr('For example: {place}', { place: townExample() })} autoCapitalize="words" autoCorrect={false} returnKeyType="search" />
       {found.length ? (
         <View style={{ marginTop: 8, borderRadius: 16, backgroundColor: t.card2, overflow: 'hidden' }}>
           {found.map((p, i) => (
@@ -775,18 +767,18 @@ function AreaSheet({ after }: { after?: () => void }) {
               <GIcon name="pin" size={16} color={t.accent} />
               <T s={15} w={7} lines={1} style={{ flex: 1 }}>
                 {p.city}
-                {p.region && p.region !== p.city ? <T s={13} c="muted">{`  ${p.region}`}</T> : null}
+                {where(p) ? <T s={13} c="muted">{`  ${where(p)}`}</T> : null}
               </T>
             </Pressable>
           ))}
         </View>
       ) : typed.length >= 2 ? (
-        <Link testID="area-use-typed" title={`Use “${typed}”`} onPress={() => (setCityManually(typed, iso), setQ(''), Keyboard.dismiss())} style={{ alignSelf: 'flex-start', marginTop: 4 }} />
+        <Link testID="area-use-typed" title={tr('Use “{typed}”', { typed })} onPress={() => (setCityManually(typed, iso), setQ(''), Keyboard.dismiss())} style={{ alignSelf: 'flex-start', marginTop: 4 }} />
       ) : null}
       <View style={{ height: 16 }} />
-      <Label>Your neighbourhood or postcode (optional)</Label>
-      <Input testID="area-home" value={home} onChangeText={setHome} placeholder="For example: Molyko" autoCapitalize="words" maxLength={40} onBlur={saveHome} />
-      <Big testID="area-done" title="Done" quiet={!cityLabel() && !home.trim()} onPress={done} style={{ marginTop: 18 }} />
+      <Label>{tr('Your neighbourhood or postcode (optional)')}</Label>
+      <Input testID="area-home" value={home} onChangeText={setHome} placeholder={tr('For example: {place}', { place: homeExample() })} autoCapitalize="words" maxLength={40} onBlur={saveHome} />
+      <Big testID="area-done" title={tr('Done')} quiet={!cityLabel() && !home.trim()} onPress={done} style={{ marginTop: 18 }} />
     </View>
   );
 }
@@ -803,7 +795,7 @@ function HelpSheet() {
   const [busy, setBusy] = useState(false);
   const send = async () => {
     if (body.trim().length < 5 || busy) return;
-    if (!db.loggedIn) return toast('Sign in first, so we can answer you');
+    if (!db.loggedIn) return toast(tr('Sign in first, so we can answer you'));
     setBusy(true);
     // the server keeps a short list of topics (problem, idea, account, safety, other)
     const { error } = await supabase.from('feedback').insert({ topic: topic === 'Problem' ? 'problem' : topic === 'Idea' ? 'idea' : 'other', body: body.trim(), app_version: `${process.env.EXPO_PUBLIC_BUILD || 'dev'}` });
@@ -811,20 +803,20 @@ function HelpSheet() {
     if (error) return toast(friendly(error));
     Keyboard.dismiss();
     gsheet.close();
-    toast('Sent. We answer in your Inbox, under Updates');
+    toast(tr('Sent. We answer in your Inbox, under Updates'));
   };
   return (
     <View>
-      <H>Help and feedback</H>
-      <Sub>Tell us what went wrong or what you’d like. A person at getit reads every message.</Sub>
+      <H>{tr('Help and feedback')}</H>
+      <Sub>{tr('Tell us what went wrong or what you’d like. A person at getit reads every message.')}</Sub>
       <Wrap>
         {['Question', 'Problem', 'Idea'].map((k) => (
           <Opt key={k} label={k} on={topic === k} onPress={() => setTopic(k)} />
         ))}
       </Wrap>
       <View style={{ height: 14 }} />
-      <Input testID="help-text" value={body} onChangeText={setBody} placeholder="Write here" multiline maxLength={1000} h={120} style={[ft(15, 5, t.text), { paddingTop: 14, textAlignVertical: 'top' }]} />
-      <Big testID="help-send" title="Send to getit" loading={busy} quiet={body.trim().length < 5} onPress={send} style={{ marginTop: 16 }} />
+      <Input testID="help-text" value={body} onChangeText={setBody} placeholder={tr('Write here')} multiline maxLength={1000} h={120} style={[ft(15, 5, t.text), { paddingTop: 14, textAlignVertical: 'top' }]} />
+      <Big testID="help-send" title={tr('Send to getit')} loading={busy} quiet={body.trim().length < 5} onPress={send} style={{ marginTop: 16 }} />
     </View>
   );
 }
@@ -843,8 +835,8 @@ function NotifSheet() {
   useLive();
   return (
     <View>
-      <H>Notifications</H>
-      <Sub>Calls always ring. Choose what else reaches you.</Sub>
+      <H>{tr('Notifications')}</H>
+      <Sub>{tr('Calls always ring. Choose what else reaches you.')}</Sub>
       <View style={{ gap: 10 }}>
         {NOTIF_SETS.map(([cat, title, sub]) => {
           const i = NCAT_PREF[cat];
@@ -853,8 +845,8 @@ function NotifSheet() {
             <SwitchCard
               key={cat}
               testID={`notif-${cat}`}
-              title={title}
-              sub={sub}
+              title={tr(title)}
+              sub={tr(sub)}
               on={on}
               onChange={(v) => {
                 (db.PREF.notif as number[])[i] = v ? 1 : 0;
@@ -865,7 +857,7 @@ function NotifSheet() {
           );
         })}
       </View>
-      <Link title="Phone settings for getit" onPress={() => void Linking.openSettings().catch(() => {})} style={{ marginTop: 8 }} />
+      <Link title={tr('Phone settings for getit')} onPress={() => void Linking.openSettings().catch(() => {})} style={{ marginTop: 8 }} />
     </View>
   );
 }
@@ -880,7 +872,7 @@ function SavedSheet() {
   const ids = (db.saved as string[]).filter((id) => P(id)?.name);
   return (
     <View>
-      <H>Saved workers</H>
+      <H>{tr('Saved workers')}</H>
       {ids.length ? (
         <View style={{ marginTop: 8 }}>
           {ids.map((id) => {
@@ -893,16 +885,16 @@ function SavedSheet() {
                     {p.name}
                   </T>
                   <T s={13} c="muted" lines={1}>
-                    {[p.role !== 'Member' ? p.role : '', p.rate ? `${p.rate.toFixed(1)} ★` : 'New on getit'].filter(Boolean).join(' · ')}
+                    {[p.role !== 'Member' ? tr(p.role) : '', p.rate ? `${p.rate.toFixed(1)} ★` : tr('New on getit')].filter(Boolean).join(' · ')}
                   </T>
                 </View>
-                <Round icon="heart" label={`Remove ${p.name} from saved`} plain bg={t.card2} color={RED} onPress={() => toggleSave(id)} />
+                <Round icon="heart" label={tr('Remove {name} from saved', { name: p.name })} plain bg={t.card2} color={RED} onPress={() => toggleSave(id)} />
               </Pressable>
             );
           })}
         </View>
       ) : (
-        <Sub>Tap the heart on a worker’s profile to keep them here.</Sub>
+        <Sub>{tr('Tap the heart on a worker’s profile to keep them here.')}</Sub>
       )}
     </View>
   );
@@ -933,12 +925,12 @@ const Row = ({ icon, label, sub, onPress, color, testID }: { icon: GIconName; la
 export function openAttach(id: string) {
   gsheet.show(() => (
     <View>
-      <H>Send to {fname(P(id).name)}</H>
+      <H>{tr('Send to {name}', { name: fname(P(id).name) })}</H>
       <View style={{ marginTop: 8 }}>
-        <Row testID="attach-photo" icon="image" label="A photo" sub="From your gallery" onPress={() => then(async () => { const p = await pickImage(); if (p) void sendPhoto(id, p); })} />
-        <Row testID="attach-camera" icon="camera" label="Take a photo" onPress={() => then(async () => { const p = await pickImage({ camera: true }); if (p) void sendPhoto(id, p); })} />
-        <Row testID="attach-file" icon="download" label="A file" sub="A PDF or a document" onPress={() => then(async () => { const f = await pickDocument(); if (f) void sendFile(id, f.name, f.size, f.uri, f.mime); })} />
-        <Row testID="attach-place" icon="pin" label="Where I am" sub="Shares your position once, in this chat only" onPress={() => then(() => void sendLocation(id))} />
+        <Row testID="attach-photo" icon="image" label={tr('A photo')} sub={tr('From your gallery')} onPress={() => then(async () => { const p = await pickImage(); if (p) void sendPhoto(id, p); })} />
+        <Row testID="attach-camera" icon="camera" label={tr('Take a photo')} onPress={() => then(async () => { const p = await pickImage({ camera: true }); if (p) void sendPhoto(id, p); })} />
+        <Row testID="attach-file" icon="download" label={tr('A file')} sub={tr('A PDF or a document')} onPress={() => then(async () => { const f = await pickDocument(); if (f) void sendFile(id, f.name, f.size, f.uri, f.mime); })} />
+        <Row testID="attach-place" icon="pin" label={tr('Where I am')} sub={tr('Shares your position once, in this chat only')} onPress={() => then(() => void sendLocation(id))} />
       </View>
     </View>
   ));
@@ -957,10 +949,10 @@ function ChatMenu({ id }: { id: string }) {
   if (reporting)
     return (
       <View>
-        <H>Report {f}</H>
-        <Sub mb={8}>Only getit’s team sees this. {f} isn’t told who reported.</Sub>
+        <H>{tr('Report {f}', { f })}</H>
+        <Sub mb={8}>{tr('Only getit’s team sees this. {f} isn’t told who reported.', { f })}</Sub>
         {REPORT_REASONS.map(([k, label]) => (
-          <MenuRow key={k} label={label} onPress={() => (gsheet.close(), void report('profile', id, k))} />
+          <MenuRow key={k} label={tr(label)} onPress={() => (gsheet.close(), void report('profile', id, k))} />
         ))}
       </View>
     );
@@ -968,11 +960,11 @@ function ChatMenu({ id }: { id: string }) {
     <View>
       <H>{p.name}</H>
       <View style={{ marginTop: 8 }}>
-        <Row testID="chat-menu-profile" icon="user" label="See profile" onPress={() => then(() => router.push(`/profile/${id}` as any))} />
-        <Row testID="chat-menu-mute" icon="bell" label={th?.muted ? 'Turn notifications back on' : 'Mute this chat'} onPress={() => (muteChat(id, !th?.muted), gsheet.close())} />
-        <Row testID="chat-menu-report" icon="warn" label="Report" sub="Scam, spam, or something that isn’t right" onPress={() => setReporting(true)} />
-        <Row testID="chat-menu-block" icon="x" label={`Block ${f}`} sub="They can no longer call or message you" color={t.danger} onPress={() => then(() => confirm({ title: `Block ${f}?`, text: 'They won’t be told. You can unblock them later from Help.', ok: 'Block', danger: true, onOk: () => (blockPerson(id), router.back()) }))} />
-        <Row testID="chat-menu-delete" icon="x" label="Delete this chat" color={t.danger} onPress={() => then(() => confirm({ title: 'Delete this chat?', text: 'It disappears from your Inbox. The other person keeps their copy.', ok: 'Delete', danger: true, onOk: () => (deleteChat(id), router.back()) }))} />
+        <Row testID="chat-menu-profile" icon="user" label={tr('See profile')} onPress={() => then(() => router.push(`/profile/${id}` as any))} />
+        <Row testID="chat-menu-mute" icon="bell" label={th?.muted ? tr('Turn notifications back on') : tr('Mute this chat')} onPress={() => (muteChat(id, !th?.muted), gsheet.close())} />
+        <Row testID="chat-menu-report" icon="warn" label={tr('Report')} sub={tr('Scam, spam, or something that isn’t right')} onPress={() => setReporting(true)} />
+        <Row testID="chat-menu-block" icon="x" label={tr('Block {f}', { f })} sub={tr('They can no longer call or message you')} color={t.danger} onPress={() => then(() => confirm({ title: tr('Block {f}?', { f }), text: tr('They won’t be told. You can unblock them later from Help.'), ok: tr('Block'), danger: true, onOk: () => (blockPerson(id), router.back()) }))} />
+        <Row testID="chat-menu-delete" icon="x" label={tr('Delete this chat')} color={t.danger} onPress={() => then(() => confirm({ title: tr('Delete this chat?'), text: tr('It disappears from your Inbox. The other person keeps their copy.'), ok: tr('Delete'), danger: true, onOk: () => (deleteChat(id), router.back()) }))} />
       </View>
     </View>
   );
@@ -984,11 +976,11 @@ export function openMsgMenu(id: string, i: number) {
   const mine = m.f === 'me';
   gsheet.show(() => (
     <View>
-      <H>Message</H>
+      <H>{tr('Message')}</H>
       <View style={{ marginTop: 8 }}>
-        {m.t ? <Row icon="check" label="Copy the text" onPress={() => (void Clipboard.setStringAsync(m.t || ''), gsheet.close(), toast('Copied'))} /> : null}
-        <Row icon="x" label="Delete for me" onPress={() => (deleteMsg(id, i, false), gsheet.close())} />
-        {mine && m.id ? <Row icon="x" label="Delete for everyone" onPress={() => (deleteMsg(id, i, true), gsheet.close())} /> : null}
+        {m.t ? <Row icon="check" label={tr('Copy the text')} onPress={() => (void Clipboard.setStringAsync(m.t || ''), gsheet.close(), toast(tr('Copied')))} /> : null}
+        <Row icon="x" label={tr('Delete for me')} onPress={() => (deleteMsg(id, i, false), gsheet.close())} />
+        {mine && m.id ? <Row icon="x" label={tr('Delete for everyone')} onPress={() => (deleteMsg(id, i, true), gsheet.close())} /> : null}
       </View>
     </View>
   ));
@@ -1008,7 +1000,7 @@ function AccountSheet() {
     if (n.length >= 2 && n !== db.user.name) {
       db.user.name = n;
       bump();
-      toast('Name saved');
+      toast(tr('Name saved'));
     }
     Keyboard.dismiss();
     gsheet.close();
@@ -1016,10 +1008,10 @@ function AccountSheet() {
   const remove = () =>
     then(() =>
       confirm({
-        title: 'Delete your account?',
-        text: 'Your profile, chats, jobs and reviews are removed for good. This can’t be undone.',
-        ok: 'Delete my account',
-        cancel: 'Keep my account',
+        title: tr('Delete your account?'),
+        text: tr('Your profile, chats, jobs and reviews are removed for good. This can’t be undone.'),
+        ok: tr('Delete my account'),
+        cancel: tr('Keep my account'),
         danger: true,
         onOk: async () => {
           setBusy(true);
@@ -1034,21 +1026,21 @@ function AccountSheet() {
     );
   return (
     <View>
-      <H>Your account</H>
+      <H>{tr('Your account')}</H>
       <View style={{ height: 14 }} />
-      <Label>Your name</Label>
+      <Label>{tr('Your name')}</Label>
       <Input testID="account-name" value={name} onChangeText={setName} autoCapitalize="words" maxLength={40} />
       {db.user.contact ? (
         <>
           <View style={{ height: 14 }} />
-          <Label>You sign in with</Label>
+          <Label>{tr('You sign in with')}</Label>
           <T s={16} w={7}>
             {db.user.contact}
           </T>
         </>
       ) : null}
-      <Big testID="account-save" title="Save" loading={busy} quiet={name.trim().length < 2} onPress={save} style={{ marginTop: 18 }} />
-      <Link testID="account-delete" title="Delete my account" color="danger" h={48} style={{ marginTop: 6 }} onPress={remove} />
+      <Big testID="account-save" title={tr('Save')} loading={busy} quiet={name.trim().length < 2} onPress={save} style={{ marginTop: 18 }} />
+      <Link testID="account-delete" title={tr('Delete my account')} color="danger" h={48} style={{ marginTop: 6 }} onPress={remove} />
     </View>
   );
 }
@@ -1056,11 +1048,11 @@ function AccountSheet() {
 export function openTeamNote(title: string, body: string) {
   gsheet.show(() => (
     <View>
-      <H>{title}</H>
+      <H>{said(title)}</H>
       <T s={15} lh={1.55} style={{ marginTop: 10 }}>
-        {body}
+        {said(body)}
       </T>
-      <Ghost title="Reply to getit" style={{ marginTop: 18 }} onPress={() => then(openHelp)} />
+      <Ghost title={tr('Reply to getit')} style={{ marginTop: 18 }} onPress={() => then(openHelp)} />
     </View>
   ));
 }
@@ -1079,17 +1071,15 @@ function JobAlert({ id }: { id: string }) {
   const po = postById(id);
   if (!po) return null;
   const c = P(po.client || '');
-  const chips = [po.area, po.urgent ? 'As soon as possible' : whenText(po.when), c?.name ? `${c.name}${c.rate ? ` · ${c.rate.toFixed(1)} ★` : ''}` : ''].filter(Boolean) as string[];
+  const chips = [tr(po.area || ''), po.urgent ? tr('As soon as possible') : whenText(po.when), c?.name ? `${c.name}${c.rate ? ` · ${c.rate.toFixed(1)} ★` : ''}` : ''].filter(Boolean) as string[];
   return (
     <View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: RED }} />
-        <T s={13} w={8} c="accent">
-          New job near you
-        </T>
+        <T s={13} w={8} c="accent">{tr('New job near you')}</T>
       </View>
       <T s={26} w={8} lh={1.2} ls={-0.6} style={{ marginTop: 8 }}>
-        {po.title || po.cat}
+        {po.title || tr(po.cat || 'Job')}
       </T>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
         {chips.map((x) => (
@@ -1100,11 +1090,9 @@ function JobAlert({ id }: { id: string }) {
           </View>
         ))}
       </View>
-      <T s={14} lh={1.5} c="muted" style={{ marginTop: 12 }}>
-        {po.text ? `“${po.text}” ` : ''}Other {plural(po.cat || 'worker')} nearby can see this too.
-      </T>
-      <Big testID="alert-see" title="See the job" style={{ marginTop: 16 }} onPress={() => then(() => router.push(`/wrequest/${id}` as any))} />
-      <Link testID="alert-later" title="Not now" color="text" h={48} style={{ marginTop: 6 }} onPress={() => gsheet.close()} />
+      <T s={14} lh={1.5} c="muted" style={{ marginTop: 12 }}>{tr('{x}Other {plural} nearby can see this too.', { x: po.text ? `“${po.text}” ` : '', plural: plural(po.cat || 'worker') })}</T>
+      <Big testID="alert-see" title={tr('See the job')} style={{ marginTop: 16 }} onPress={() => then(() => router.push(`/wrequest/${id}` as any))} />
+      <Link testID="alert-later" title={tr('Not now')} color="text" h={48} style={{ marginTop: 6 }} onPress={() => gsheet.close()} />
     </View>
   );
 }

@@ -18,6 +18,7 @@ import { TAB_SPACE } from '../../src/g/TabBar';
 import { RED, ft, useG } from '../../src/g/theme';
 import { BigButton, Face, Link, Round, Screen, T } from '../../src/g/ui';
 import { canListen } from '../../src/g/speech';
+import { tr } from '../../src/logic/lang';
 
 /** Home. Hiring: one big button to find a worker. Working: one big button to go available or pause, and jobs near you. */
 export default function Find() {
@@ -35,7 +36,7 @@ export default function Find() {
   const toggleAvail = () => {
     db.PR.wst = avail ? 'off' : 'open';
     bump();
-    toast(avail ? 'Paused. Clients can’t see you' : 'You’re available again');
+    toast(avail ? tr('Paused. Clients can’t see you') : tr('You’re available again'));
   };
   // the last person hired: one tap to call them again
   const last = !work && db.loggedIn ? myBookings().filter((b) => b.client === 'me')[0] : undefined;
@@ -49,54 +50,52 @@ export default function Find() {
         <Pressable
           testID="home-area"
           accessibilityRole="button"
-          accessibilityLabel={`Your area: ${areaLabel()}. Change`}
+          accessibilityLabel={tr('Your area: {area}. Change', { area: areaLabel() })}
           onPress={() => (tap(), openArea())}
           style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, height: 44, paddingLeft: 12, paddingRight: 14, borderRadius: 22, borderWidth: 1, borderColor: t.line, backgroundColor: t.card, maxWidth: '75%', opacity: pressed ? 0.7 : 1 })}
         >
           <GIcon name="pin" size={18} color={t.accent} />
           <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={[ft(14, 7, t.text), { flexShrink: 1 }]}>
-            {hasArea() ? areaLabel() : 'Choose your area'}
+            {hasArea() ? areaLabel() : tr('Choose your area')}
           </Text>
           <GIcon name="down" size={16} color={t.text} />
         </Pressable>
-        <Round testID="home-me" icon="user" label="You and settings" onPress={openMe} />
+        <Round testID="home-me" icon="user" label={tr('You and settings')} onPress={openMe} />
       </View>
 
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
         <T s={24} w={8} ls={-0.5} center style={{ marginBottom: 16 }}>
-          {work ? (avail ? 'You’re available' : 'You’re paused') : 'Tap to find a worker'}
+          {work ? (avail ? tr('You’re available') : tr('You’re paused')) : tr('Tap to find a worker')}
         </T>
         {work ? (
-          <BigButton testID="home-big" label={avail ? 'Pause: stop new jobs and calls' : 'Go back online'} still={!avail} dim={!avail} onPress={toggleAvail} />
+          <BigButton testID="home-big" label={avail ? tr('Pause: stop new jobs and calls') : tr('Go back online')} still={!avail} dim={!avail} onPress={toggleAvail} />
         ) : (
-          <BigButton testID="home-big" label="Find a worker: tap and say what you need" still onPress={() => router.push((canListen() ? '/listen' : '/need') as any)} />
+          <BigButton testID="home-big" label={tr('Find a worker: tap and say what you need')} still onPress={() => router.push((canListen() ? '/listen' : '/need') as any)} />
         )}
-        {!work && canListen() ? <Link testID="home-type" icon="keyboard" title="Type instead" style={{ marginTop: 12, paddingHorizontal: 18 }} onPress={() => router.push('/need' as any)} /> : null}
+        {!work && canListen() ? <Link testID="home-type" icon="keyboard" title={tr('Type instead')} style={{ marginTop: 12, paddingHorizontal: 18 }} onPress={() => router.push('/need' as any)} /> : null}
         {work ? (
           <T s={14} lh={1.5} c={t.muted} center style={{ maxWidth: 270, marginTop: 14 }}>
-            {!avail ? 'Nobody can see you right now. Tap the button to go back online.' : onlineOnly ? 'Clients can find you and message you. Tap the button to pause.' : 'Clients near you can see you and call you. Tap the button to pause.'}
+            {!avail ? tr('Nobody can see you right now. Tap the button to go back online.') : onlineOnly ? tr('Clients can find you and message you. Tap the button to pause.') : tr('Clients near you can see you and call you. Tap the button to pause.')}
           </T>
         ) : null}
       </View>
 
       {lastP && last ? (
         <View style={{ paddingHorizontal: 20 }}>
-          <T s={13} w={7} c={t.muted} style={{ marginBottom: 10 }}>
-            Recently
-          </T>
+          <T s={13} w={7} c={t.muted} style={{ marginBottom: 10 }}>{tr('Recently')}</T>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 22, backgroundColor: t.card, borderWidth: 1, borderColor: t.line }}>
-            <Pressable accessibilityRole="button" accessibilityLabel={`Open ${lastP.name}`} onPress={() => router.push(`/profile/${trOther(last)}` as any)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1, minWidth: 0 }}>
+            <Pressable accessibilityRole="button" accessibilityLabel={tr('Open {name}', { name: lastP.name })} onPress={() => router.push(`/profile/${trOther(last)}` as any)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1, minWidth: 0 }}>
               <Face name={lastP.name} photo={lastP.photo} size={48} />
               <View style={{ flex: 1, minWidth: 0 }}>
                 <T s={15} w={8} lines={1}>
                   {lastP.name}
                 </T>
                 <T s={13} c={t.muted} lines={1} style={{ marginTop: 2 }}>
-                  {[lastP.role !== 'Member' ? lastP.role : '', last.title].filter(Boolean).join(' · ')}
+                  {[lastP.role !== 'Member' ? tr(lastP.role) : '', last.title].filter(Boolean).join(' · ')}
                 </T>
               </View>
             </Pressable>
-            <Round icon="phone" label={`Call ${fname(lastP.name)} again`} bg={RED} color="#ffffff" plain onPress={() => void startCall(trOther(last), 'voice')} />
+            <Round icon="phone" label={tr('Call {name} again', { name: fname(lastP.name) })} bg={RED} color="#ffffff" plain onPress={() => void startCall(trOther(last), 'voice')} />
           </View>
         </View>
       ) : null}
@@ -104,7 +103,7 @@ export default function Find() {
       {work ? (
         <View>
           <T s={13} w={7} c={t.muted} style={{ marginHorizontal: 20, marginBottom: 10 }}>
-            {jobs.length ? (onlineOnly ? 'Jobs for you' : 'Jobs near you') : 'No jobs near you right now'}
+            {jobs.length ? (onlineOnly ? tr('Jobs for you') : tr('Jobs near you')) : tr('No jobs near you right now')}
           </T>
           {jobs.length ? (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 4, gap: 10 }}>
@@ -112,22 +111,20 @@ export default function Find() {
                 <Pressable key={po.id} testID={`home-job-${po.id}`} accessibilityRole="button" onPress={() => (tap(), router.push(`/wrequest/${po.id}` as any))} style={({ pressed }) => ({ width: 230, padding: 14, borderRadius: 22, backgroundColor: t.card, borderWidth: 1, borderColor: t.line, opacity: pressed ? 0.8 : 1 })}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                     <T s={12} w={8} c={t.accent} lines={1} style={{ flexShrink: 1 }}>
-                      {po.urgent ? 'Now' : whenText(po.when) || 'Any time'}
+                      {po.urgent ? tr('Now') : whenText(po.when) || tr('Any time')}
                     </T>
                     <T s={12} c={t.muted} lines={1} style={{ flexShrink: 1 }}>
-                      {po.area || ''}
+                      {tr(po.area || '')}
                     </T>
                   </View>
                   <T s={15} w={8} lh={1.35} lines={2} style={{ marginTop: 8 }}>
-                    {po.title || po.cat || 'Job'}
+                    {po.title || tr(po.cat || 'Job')}
                   </T>
                 </Pressable>
               ))}
             </ScrollView>
           ) : (
-            <T s={13} lh={1.5} c={t.muted} style={{ marginHorizontal: 20 }}>
-              New requests show here, and you get a notification for each one.
-            </T>
+            <T s={13} lh={1.5} c={t.muted} style={{ marginHorizontal: 20 }}>{tr('New requests show here, and you get a notification for each one.')}</T>
           )}
         </View>
       ) : null}

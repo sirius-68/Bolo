@@ -10,6 +10,9 @@ import { db, Booking, BizSample, Course, Mentorship, Msg, MyBiz, Notif, Opp, Per
 import { logoPic, net } from './pics';
 import { bump } from './live';
 import { fill } from './persist';
+import { tr } from './lang';
+import { myCountry } from './money';
+import { dayMonth } from './when';
 
 /* ================================================================ ids and small helpers */
 export const ME = () => db.uid || '';
@@ -49,11 +52,11 @@ export function ago(ts: string | number) {
   if (isNaN(t)) return '';
   const m = Math.max(0, (Date.now() - t) / 60000);
   if (m < 1) return 'now';
-  if (m < 60) return `${Math.floor(m)}min ago`;
-  if (m < 1440) return `${Math.floor(m / 60)}h ago`;
-  if (m < 2880) return 'Yesterday';
-  if (m < 10080) return `${Math.floor(m / 1440)} days ago`;
-  return `${Math.floor(m / 10080)}w ago`;
+  if (m < 60) return tr('{floor}min ago', { floor: Math.floor(m) });
+  if (m < 1440) return tr('{floor}h ago', { floor: Math.floor(m / 60) });
+  if (m < 2880) return tr('Yesterday');
+  if (m < 10080) return tr('{floor} days ago', { floor: Math.floor(m / 1440) });
+  return tr('{floor}w ago', { floor: Math.floor(m / 10080) });
 }
 export function dayLabel(ts: string | number) {
   const d = new Date(ts);
@@ -61,7 +64,7 @@ export function dayLabel(ts: string | number) {
   const y = new Date(Date.now() - 864e5);
   if (d.toDateString() === today.toDateString()) return 'Today';
   if (d.toDateString() === y.toDateString()) return 'Yesterday';
-  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  return dayMonth(d);
 }
 /** Short time for chat lists: 14:05 today, "Yesterday", or a date. */
 export const listTime = (ts: string | number) => (dayLabel(ts) === 'Today' ? hm(ts) : dayLabel(ts));
@@ -71,7 +74,7 @@ export function kmFromMe(lng?: number | null, lat?: number | null) {
   const me = db.user.coord;
   if (!me || lng == null || lat == null) return '';
   const km = haversine(me, [lng, lat]);
-  return `${km < 10 ? km.toFixed(1) : Math.round(km)}km away`;
+  return `${km < 10 ? km.toFixed(1) : Math.round(km)}km away`; // (read by kmOf; shown in km or miles by distText)
 }
 export function haversine(a: [number, number], b: [number, number]) {
   const r = (x: number) => (x * Math.PI) / 180;
@@ -270,8 +273,10 @@ export async function loadPost(id: string) {
   bump();
 }
 async function loadPosts() {
+  // requests from my country, and online work from anywhere (a server that doesn't know countries yet gives them all)
+  const here = () => supabase.from('post_feed').select(POST_COLS).neq('status', 'closed').order('created_at', { ascending: false }).limit(300);
   const [recent, mine] = await Promise.all([
-    supabase.from('post_feed').select(POST_COLS).neq('status', 'closed').order('created_at', { ascending: false }).limit(300).then(need),
+    here().or(`country.is.null,country.eq.${myCountry()},data->>type.eq.online`).then((r) => (r.error ? here() : r)).then(need),
     supabase.from('post_feed').select(POST_COLS).eq('author_id', ME()).order('created_at', { ascending: false }).limit(200).then(need),
   ]);
   const rows = [...(mine.data || []), ...(recent.data || [])].filter((r: any, i, a) => a.findIndex((x: any) => x.id === r.id) === i);
@@ -405,9 +410,9 @@ function msgFrom(m: any, conv: { kind: string }, others: any[]): Msg {
     case 'file':
       return { ...base, k: 'file', name: d.name || 'File', size: d.size || '', src: isOurs(d.url) ? d.url : undefined, t: d.path };
     case 'loc':
-      return { ...base, k: 'loc', t: who + (m.body || '📍 Location'), lat: d.lat, lng: d.lng };
+      return { ...base, k: 'loc', t: who + (m.body || tr('📍 Location')), lat: d.lat, lng: d.lng };
     case 'deleted':
-      return { ...base, t: mine ? '🚫 You deleted this message' : '🚫 This message was deleted' };
+      return { ...base, t: mine ? tr('🚫 You deleted this message') : tr('🚫 This message was deleted') };
     default:
       return { ...base, t: who + m.body, fw: d.fw ? 1 : undefined };
   }

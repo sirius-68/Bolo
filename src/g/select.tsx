@@ -10,6 +10,7 @@ import { GIcon, GIconName } from './icons';
 import { RED, useG } from './theme';
 import { tap } from './touch';
 import { T } from './ui';
+import { tr } from '../logic/lang';
 
 export type Select = ReturnType<typeof useSelect>;
 export function useSelect() {
@@ -47,15 +48,13 @@ export function SelectHead({ sel, all }: { sel: Select; all: string[] }) {
   const every = all.length > 0 && all.every((x) => sel.has(x));
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, height: 40 }}>
-      <Pressable testID="sel-close" accessibilityRole="button" accessibilityLabel="Stop selecting" hitSlop={8} onPress={() => (tap(), sel.clear())} style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: t.card2, alignItems: 'center', justifyContent: 'center' }}>
+      <Pressable testID="sel-close" accessibilityRole="button" accessibilityLabel={tr('Stop selecting')} hitSlop={8} onPress={() => (tap(), sel.clear())} style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: t.card2, alignItems: 'center', justifyContent: 'center' }}>
         <GIcon name="x" size={18} color={t.text} />
       </Pressable>
-      <T testID="sel-count" s={22} w={8} ls={-0.4} style={{ flex: 1 }} lines={1}>
-        {sel.ids.length} selected
-      </T>
+      <T testID="sel-count" s={22} w={8} ls={-0.4} style={{ flex: 1 }} lines={1}>{tr('{length} selected', { length: sel.ids.length })}</T>
       <Pressable testID="sel-all" accessibilityRole="button" hitSlop={8} onPress={() => (tap(), sel.all(all))} style={{ height: 40, justifyContent: 'center' }}>
         <T s={15} w={8} c="accent">
-          {every ? 'Select none' : 'Select all'}
+          {every ? tr('Select none') : tr('Select all')}
         </T>
       </Pressable>
     </View>

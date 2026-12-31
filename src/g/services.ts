@@ -5,6 +5,7 @@ import { db, Service } from '../data/db';
 import { supabase } from '../lib/supabase';
 import { SERVICE_LIST, serviceFor, servicesOf } from '../../supabase/functions/_shared/services';
 import { tradeFor } from './data';
+import { known } from '../logic/money';
 
 export { serviceFor, servicesOf };
 
@@ -13,8 +14,11 @@ export const listed = (services: any): Service[] => (Array.isArray(services) ? s
 export const myServices = (): Service[] => listed(db.PR.services);
 /** Does this worker say they do this service? (No services listed = general work of the skill: not a "yes".) */
 export const offers = (services: any, service?: string | null) => !!service && listed(services).some((s) => s.skill.toLowerCase() === service.toLowerCase());
-/** Their starting price for a service (0 when they gave none). */
-export const priceFor = (services: any, service?: string | null) => (service ? +(listed(services).find((s) => s.skill.toLowerCase() === service.toLowerCase())?.price || 0) : 0);
+/** Their starting price for a service, in this currency (0 when they gave none, or gave it in another). */
+export const priceFor = (services: any, service: string | null | undefined, cur: string) => {
+  const s = service ? listed(services).find((x) => x.skill.toLowerCase() === service.toLowerCase()) : undefined;
+  return s && known(s.cur) === cur ? +s.price || 0 : 0;
+};
 
 /** Is a service typed in someone's own words part of this skill? The word lists answer first; then the server's AI.
     "no" comes with the skill it looks like, so the message can say what to do. When nothing can tell, it is allowed

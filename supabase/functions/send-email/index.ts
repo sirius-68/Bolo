@@ -12,26 +12,32 @@ const fail = (status: number, message: string) => json({ error: { http_code: sta
 const TEST = /@(bolo-qa\.com|getit\.test|example\.(com|org|net))$/i;
 
 type Kind = 'signup' | 'magiclink' | 'recovery' | 'invite' | 'email_change' | 'reauthentication' | string;
-const WORDS: Record<string, [title: string, line: string]> = {
-  signup: ['Your getit code', 'Type this code in the getit app to finish signing in.'],
-  magiclink: ['Your getit code', 'Type this code in the getit app to sign in.'],
-  invite: ['Your getit code', 'Type this code in the getit app to join.'],
-  recovery: ['Your getit code', 'Type this code in the getit app to get back into your account.'],
-  email_change: ['Confirm your email', 'Type this code in the getit app to confirm this email address.'],
-  reauthentication: ['Confirm it’s you', 'Type this code in the getit app to continue.'],
+// Every email is in English and in French: the server doesn't know a new person's language yet.
+const WORDS: Record<string, [title: string, line: string, titre: string, ligne: string]> = {
+  signup: ['Your getit code', 'Type this code in the getit app to finish signing in.', 'Votre code getit', 'Entrez ce code dans l’application getit pour terminer la connexion.'],
+  magiclink: ['Your getit code', 'Type this code in the getit app to sign in.', 'Votre code getit', 'Entrez ce code dans l’application getit pour vous connecter.'],
+  invite: ['Your getit code', 'Type this code in the getit app to join.', 'Votre code getit', 'Entrez ce code dans l’application getit pour vous inscrire.'],
+  recovery: ['Your getit code', 'Type this code in the getit app to get back into your account.', 'Votre code getit', 'Entrez ce code dans l’application getit pour retrouver votre compte.'],
+  email_change: ['Confirm your email', 'Type this code in the getit app to confirm this email address.', 'Confirmez votre e-mail', 'Entrez ce code dans l’application getit pour confirmer cette adresse.'],
+  reauthentication: ['Confirm it’s you', 'Type this code in the getit app to continue.', 'Confirmez que c’est vous', 'Entrez ce code dans l’application getit pour continuer.'],
 };
+const NOTE = 'The code works for 1 hour. If you didn’t ask for it, you can ignore this email: nobody can use your account without the code.';
+const NOTE_FR = 'Le code est valable 1 heure. Si vous ne l’avez pas demandé, ignorez cet e-mail : personne ne peut utiliser votre compte sans le code.';
 
 function letter(kind: Kind, code: string) {
-  const [title, line] = WORDS[kind] || WORDS.magiclink;
+  const [title, line, titre, ligne] = WORDS[kind] || WORDS.magiclink;
   const html = `<div style="font-family:Arial,Helvetica,sans-serif;max-width:480px;margin:0 auto;padding:24px;color:#111">
   <div style="font-size:26px;font-weight:800;letter-spacing:-0.5px">getit</div>
   <h2 style="font-size:20px;margin:24px 0 8px">${title}</h2>
   <p style="font-size:15px;line-height:22px;color:#444;margin:0 0 20px">${line}</p>
-  <div style="font-size:34px;font-weight:800;letter-spacing:8px;background:#f6ee5c;color:#000;border-radius:14px;padding:18px 0;text-align:center">${code}</div>
-  <p style="font-size:13px;line-height:19px;color:#777;margin:20px 0 0">The code works for 1 hour. If you didn’t ask for it, you can ignore this email: nobody can use your account without the code.</p>
+  <div style="font-size:34px;font-weight:800;letter-spacing:8px;background:#e02f17;color:#fff;border-radius:14px;padding:18px 0;text-align:center">${code}</div>
+  <p style="font-size:13px;line-height:19px;color:#777;margin:20px 0 0">${NOTE}</p>
+  <h2 lang="fr" style="font-size:20px;margin:32px 0 8px;padding-top:24px;border-top:1px solid #ddd">${titre}</h2>
+  <p lang="fr" style="font-size:15px;line-height:22px;color:#444;margin:0">${ligne}</p>
+  <p lang="fr" style="font-size:13px;line-height:19px;color:#777;margin:12px 0 0">${NOTE_FR}</p>
 </div>`;
-  const text = `${title}\n\n${line}\n\n${code}\n\nThe code works for 1 hour. If you didn’t ask for it, you can ignore this email: nobody can use your account without the code.`;
-  return { subject: `${code} is your getit code`, html, text };
+  const text = `${title}\n\n${line}\n\n${code}\n\n${NOTE}\n\n---\n\n${titre}\n\n${ligne}\n\n${NOTE_FR}`;
+  return { subject: `${code} is your getit code · votre code getit`, html, text };
 }
 
 Deno.serve(async (req) => {

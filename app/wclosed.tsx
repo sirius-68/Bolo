@@ -8,6 +8,8 @@ import { amount, earnedThisWeek } from '../src/g/data';
 import { Fact, Moment } from '../src/g/parts';
 import { goHome } from '../src/g/touch';
 import { Big, T } from '../src/g/ui';
+import { tr } from '../src/logic/lang';
+import { money, myCur, num, readPrice, sign } from '../src/logic/money';
 
 export default function WClosed() {
   useLive();
@@ -25,19 +27,17 @@ export default function WClosed() {
         n ? (
           <>
             <T s={n >= 100000 ? 18 : 22} w={8} ls={-0.5} c="#ffffff">
-              +{n.toLocaleString('en-US')}
+              +{num(n)}
             </T>
-            <T s={12} w={7} c="#ffffff">
-              FCFA
-            </T>
+            <T s={12} w={7} c="#ffffff">{sign(readPrice(job?.price)?.cur || myCur())}</T>
           </>
         ) : undefined
       }
-      title="Job closed"
+      title={tr('Job closed')}
       sub={[job?.title, client].filter(Boolean).join(' · ')}
-      foot={<Big testID="wclosed-back" title="Back to work" onPress={goHome} />}
+      foot={<Big testID="wclosed-back" title={tr('Back to work')} onPress={goHome} />}
     >
-      <Fact label="This week" value={`${week.total.toLocaleString('en-US')} FCFA · ${week.jobs} ${week.jobs === 1 ? 'job' : 'jobs'}`} sub="Paid to you directly. getit takes nothing." />
+      <Fact label={tr('This week')} value={`${money(week.total, week.cur)} · ${tr(week.jobs === 1 ? '{n} job' : '{n} jobs', { n: week.jobs })}`} sub={tr('Paid to you directly. getit takes nothing.')} />
     </Moment>
   );
 }

@@ -11,6 +11,7 @@ import { friendly } from './remote';
 import { L, convFor, ensurePeople } from './server';
 import { isW } from './core';
 import { ring, stopRing } from './ring';
+import { tr } from './lang';
 
 export type Call = { id: string; conversation_id: string; caller_id: string; callee_id: string; kind: 'voice' | 'video'; status: 'ringing' | 'accepted' | 'declined' | 'missed' | 'ended' | 'busy'; created_at: string; answered_at?: string | null; ended_at?: string | null };
 
@@ -49,16 +50,16 @@ export async function callPermissions(kind: 'voice' | 'video'): Promise<boolean>
     const cam = kind === 'video' ? res[P.CAMERA] : 'granted';
     if (mic === 'granted' && cam === 'granted') return true;
     const blocked = mic === 'never_ask_again' || cam === 'never_ask_again';
-    const what = mic !== 'granted' ? (cam !== 'granted' ? 'microphone and camera' : 'microphone') : 'camera';
+    const what = mic !== 'granted' ? (cam !== 'granted' ? tr('microphone and camera') : 'microphone') : 'camera';
     if (blocked)
       confirm({
-        title: `Turn on the ${what}`,
-        text: `getit needs the ${what} for ${kind} calls. Open getit’s settings, tap Permissions and allow the ${what}.`,
-        ok: 'Open settings',
+        title: tr('Turn on the {what}', { what }),
+        text: tr('getit needs the {what} for {kind} calls. Open getit’s settings, tap Permissions and allow the {what2}.', { what, kind, what2: what }),
+        ok: tr('Open settings'),
         icon: mic !== 'granted' ? 'mic' : 'cam',
         onOk: () => void Linking.openSettings().catch(() => {}),
       });
-    else toast(`Allow the ${what} to ${kind === 'video' ? 'make video calls' : 'make calls'}`);
+    else toast(tr('Allow the {what} to {makeCalls}', { what, makeCalls: kind === 'video' ? tr('make video calls') : tr('make calls') }));
     return false;
   } catch {
     // the check itself failed: let the call try (joining asks again)
@@ -76,8 +77,8 @@ export function setActiveCall(id: string | null, was?: string) {
 
 /** Call someone from a 1-to-1 chat (key = the chat's app id). */
 export async function startCall(key: string, kind: 'voice' | 'video') {
-  if (!agora) return toast('Calls need the latest version of getit');
-  if (key.startsWith('g_')) return toast('Calls are for 1-to-1 chats');
+  if (!agora) return toast(tr('Calls need the latest version of getit'));
+  if (key.startsWith('g_')) return toast(tr('Calls are for 1-to-1 chats'));
   // one call at a time: more taps while a call is starting or open do nothing
   if (starting || active) return;
   starting = true;
@@ -89,7 +90,7 @@ export async function startCall(key: string, kind: 'voice' | 'video') {
     const id = data as string;
     const { data: row } = await supabase.from('calls').select('*').eq('id', id).maybeSingle();
     if (row) CALLS[id] = row as Call;
-    if (row?.status === 'busy') return toast('They’re on another call. Try again in a moment');
+    if (row?.status === 'busy') return toast(tr('They’re on another call. Try again in a moment'));
     if (active) return;
     active = id;
     // they were calling me at the same moment: this is their call, ringing for me

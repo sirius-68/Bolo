@@ -18,21 +18,23 @@ import { TAB_SPACE } from '../../src/g/TabBar';
 import { RED, useG } from '../../src/g/theme';
 import { tap } from '../../src/g/touch';
 import { Big, Face, Link, Screen, Seg, T } from '../../src/g/ui';
+import { tr } from '../../src/logic/lang';
+import { curOf } from '../../src/logic/money';
 
 /** Where a job stands, in a few words, for the person looking at it. */
 function standing(b: Booking): string {
   const mine = b.worker === 'me';
   switch (b.state) {
     case 'booked':
-      return `Booked · ${whenText(b.when)}`;
+      return tr('Booked · {when}', { when: whenText(b.when) });
     case 'onway':
-      return mine ? 'You’re on the way' : `On the way${b.eta ? ` · ${b.eta} min` : ''}`;
+      return mine ? tr('You’re on the way') : tr('On the way{x}', { x: b.eta ? tr(' · {eta} min', { eta: b.eta }) : '' });
     case 'working':
-      return mine ? 'You’re working' : 'Working now';
+      return mine ? tr('You’re working') : tr('Working now');
     case 'done':
-      return mine ? 'Waiting for them to confirm' : 'Done · please confirm';
+      return mine ? tr('Waiting for them to confirm') : tr('Done · please confirm');
     default:
-      return [/\d/.test(b.price) ? money(b.price) : '', b.reviewed ? 'done' : 'done · rate it'].filter(Boolean).join(' · ');
+      return [/\d/.test(b.price) ? money(b.price) : '', b.reviewed ? tr('done') : tr('done · rate it')].filter(Boolean).join(' · ');
   }
 }
 
@@ -81,37 +83,37 @@ export default function Jobs() {
     const live = bks.filter((b) => b.state !== 'confirmed');
     const done = bks.filter((b) => b.state === 'confirmed');
     const n = reqs.length + offs.length + done.length;
-    const liveNote = live.length ? (live.length === 1 ? 'The job in progress stays: open it to cancel it, so the other person is told why.' : `The ${live.length} jobs in progress stay: open one to cancel it, so the other person is told why.`) : '';
-    if (!n) return toast(liveNote || 'Nothing to remove');
+    const liveNote = live.length ? (live.length === 1 ? tr('The job in progress stays: open it to cancel it, so the other person is told why.') : tr('The {length} jobs in progress stay: open one to cancel it, so the other person is told why.', { length: live.length })) : '';
+    if (!n) return toast(liveNote || tr('Nothing to remove'));
     const parts = [
-      reqs.length ? (reqs.length === 1 ? 'Your request is cancelled: workers stop seeing it.' : `${reqs.length} requests are cancelled: workers stop seeing them.`) : '',
-      waiting.length ? (waiting.length === 1 ? 'Your offer is withdrawn: the client no longer sees your price.' : `${waiting.length} offers are withdrawn: the clients no longer see your prices.`) : '',
-      answered.length + done.length ? `${answered.length + done.length === 1 ? 'The finished one leaves' : 'The finished ones leave'} your list only. ${work ? 'Your earnings and ratings don’t change.' : 'The worker keeps it, and ratings don’t change.'}` : '',
+      reqs.length ? (reqs.length === 1 ? tr('Your request is cancelled: workers stop seeing it.') : tr('{length} requests are cancelled: workers stop seeing them.', { length: reqs.length })) : '',
+      waiting.length ? (waiting.length === 1 ? tr('Your offer is withdrawn: the client no longer sees your price.') : tr('{length} offers are withdrawn: the clients no longer see your prices.', { length: waiting.length })) : '',
+      answered.length + done.length ? tr('{x} your list only. {x2}', { x: answered.length + done.length === 1 ? tr('The finished one leaves') : tr('The finished ones leave'), x2: work ? tr('Your earnings and ratings don’t change.') : tr('The worker keeps it, and ratings don’t change.') }) : '',
       liveNote,
     ].filter(Boolean);
     confirm({
-      title: n === 1 ? (reqs.length ? 'Cancel this request?' : waiting.length ? 'Withdraw this offer?' : 'Remove from your list?') : `Remove ${n} from your list?`,
+      title: n === 1 ? (reqs.length ? tr('Cancel this request?') : waiting.length ? tr('Withdraw this offer?') : tr('Remove from your list?')) : tr('Remove {n} from your list?', { n }),
       text: parts.join(' '),
-      ok: n === 1 && reqs.length ? 'Cancel request' : n === 1 && waiting.length ? 'Withdraw offer' : 'Remove',
-      cancel: 'Keep',
+      ok: n === 1 && reqs.length ? tr('Cancel request') : n === 1 && waiting.length ? tr('Withdraw offer') : tr('Remove'),
+      cancel: tr('Keep'),
       danger: true,
       onOk: () => {
         reqs.forEach(closeJob);
         waiting.forEach(withdrawOffer);
         hideFromJobs([...answered.map((id) => 'o:' + id), ...done.map((b) => 'b:' + b.id)]);
         sel.clear();
-        if (n > 1) toast(`${n} removed`);
+        if (n > 1) toast(tr('{n} removed', { n }));
       },
     });
   };
-  const actions: SelAction[] = [{ id: 'delete', icon: 'trash', label: sel.ids.length === 1 && sel.ids[0].startsWith('r:') ? 'Cancel request' : sel.ids.length === 1 && sel.ids[0].startsWith('o:') && !offerTaken(sel.ids[0].slice(2)) && db.myOffers[sel.ids[0].slice(2)]?.state !== 'acc' ? 'Withdraw offer' : 'Remove', danger: true, run: removeSel }];
+  const actions: SelAction[] = [{ id: 'delete', icon: 'trash', label: sel.ids.length === 1 && sel.ids[0].startsWith('r:') ? tr('Cancel request') : sel.ids.length === 1 && sel.ids[0].startsWith('o:') && !offerTaken(sel.ids[0].slice(2)) && db.myOffers[sel.ids[0].slice(2)]?.state !== 'acc' ? tr('Withdraw offer') : tr('Remove'), danger: true, run: removeSel }];
 
   const line = (key: string, left: React.ReactNode, title: string, time: string, sub: string, live: boolean, onPress: () => void, unread?: boolean, sk?: string) => (
     <Pressable
       key={key}
       testID={`job-${key}`}
       accessibilityRole="button"
-      accessibilityHint={sk ? 'Press and hold to select' : undefined}
+      accessibilityHint={sk ? tr('Press and hold to select') : undefined}
       accessibilityState={sk ? { selected: sel.has(sk) } : undefined}
       onPress={() => (sk ? sel.press(sk, onPress) : sel.on ? undefined : (tap(), onPress()))}
       onLongPress={sk ? () => sel.hold(sk) : undefined}
@@ -125,7 +127,7 @@ export default function Jobs() {
             {title}
           </T>
           <T s={12} c="muted" lines={1}>
-            {time}
+            {tr(time)}
           </T>
         </View>
         <T s={13} c={live ? t.accent : t.muted} lines={1}>
@@ -153,8 +155,8 @@ export default function Jobs() {
       <T s={15} lh={1.5} c="muted" center style={{ maxWidth: 280 }}>
         {sub}
       </T>
-      <Big testID="jobs-empty" h={48} title={work ? 'Back to work' : 'Find a worker'} style={{ marginTop: 12 }} onPress={() => router.navigate('/find' as any)} />
-      {!signed ? <Link testID="tab-signin" title="Sign in" onPress={() => openSignIn()} /> : null}
+      <Big testID="jobs-empty" h={48} title={work ? tr('Back to work') : tr('Find a worker')} style={{ marginTop: 12 }} onPress={() => router.navigate('/find' as any)} />
+      {!signed ? <Link testID="tab-signin" title={tr('Sign in')} onPress={() => openSignIn()} /> : null}
     </View>
   );
 
@@ -163,43 +165,43 @@ export default function Jobs() {
     body =
       tab === 'active' ? (
         <>
-          {head('Now')}
-          {now.length ? now.map((b) => job(b, true)) : line('none', <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: t.card2, alignItems: 'center', justifyContent: 'center' }}><T s={16} w={8} c="muted">·</T></View>, 'No job right now', '', 'Stay available to get jobs near you', false, () => router.navigate('/find' as any))}
+          {head(tr('Now'))}
+          {now.length ? now.map((b) => job(b, true)) : line('none', <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: t.card2, alignItems: 'center', justifyContent: 'center' }}><T s={16} w={8} c="muted">·</T></View>, tr('No job right now'), '', tr('Stay available to get jobs near you'), false, () => router.navigate('/find' as any))}
         </>
       ) : tab === 'offers' ? (
         sent.length ? (
           <>
-            {head('Offers you sent')}
+            {head(tr('Offers you sent'))}
             {sent.map(({ id, o, po }) => {
               const c = P(po!.client || '');
               const taken = po!.status === 'booked' || po!.status === 'closed' || !!po!.booked;
-              return line(id, <Face name={c?.name || '?'} photo={c?.photo} size={48} />, po!.title || 'Job', po!.time, o.ask && !taken && o.state !== 'acc' ? `Can you do it for ${money(o.ask)}? · tap to answer` : `Your price ${money(o.price)} · ${o.state === 'acc' ? 'accepted' : taken ? 'someone else was chosen' : `waiting for ${fname(c?.name || 'the client')}`}`, o.state === 'acc' || (!!o.ask && !taken), () => router.push(`/wrequest/${id}` as any), !!o.ask && !taken && o.state !== 'acc', 'o:' + id);
+              return line(id, <Face name={c?.name || '?'} photo={c?.photo} size={48} />, po!.title || tr('Job'), po!.time, o.ask && !taken && o.state !== 'acc' ? tr('Can you do it for {price}? · tap to answer', { price: money(o.ask, curOf(po)) }) : tr('Your price {price} · {x}', { price: money(o.price), x: o.state === 'acc' ? 'accepted' : taken ? tr('someone else was chosen') : tr('waiting for {name}', { name: fname(c?.name || tr('the client')) }) }), o.state === 'acc' || (!!o.ask && !taken), () => router.push(`/wrequest/${id}` as any), !!o.ask && !taken && o.state !== 'acc', 'o:' + id);
             })}
           </>
         ) : (
-          empty('No offers yet', 'When you send your price for a job, it shows here until the client answers.')
+          empty(tr('No offers yet'), tr('When you send your price for a job, it shows here until the client answers.'))
         )
       ) : before.length ? (
         <>
-          {head('Done')}
+          {head(tr('Done'))}
           {before.map((b) => job(b, false))}
         </>
       ) : (
-        empty('No finished jobs yet', 'Jobs both of you closed show here, with what you earned.')
+        empty(tr('No finished jobs yet'), tr('Jobs both of you closed show here, with what you earned.'))
       );
-  } else if (!now.length && !before.length && !asked.length) body = empty('No jobs yet', 'People you call, message or book show up here, so you can find them again.');
+  } else if (!now.length && !before.length && !asked.length) body = empty(tr('No jobs yet'), tr('People you call, message or book show up here, so you can find them again.'));
   else
     body = (
       <>
-        {now.length || asked.length ? head('Now') : null}
+        {now.length || asked.length ? head(tr('Now')) : null}
         {now.map((b) => job(b, true))}
         {asked.map((po) => {
           const n = (po.offerList || []).length || po.offers || 0;
           // handled by the getit agent: its screen says where it stands (and whether it needs me)
-          if (po.agent === '1' && !String(po.id).startsWith('tmp_')) return line(po.id, dot('bell'), po.title || po.cat || 'Request', po.time, n ? `getit is handling it · ${n} ${n === 1 ? 'offer' : 'offers'} so far` : 'getit is handling it · asking workers', true, () => router.push(`/agent/${po.id}` as any), false, 'r:' + po.id);
-          return line(po.id, dot('bell'), po.title || po.cat || 'Request', po.time, n ? `${n} ${n === 1 ? 'offer' : 'offers'} · tap to choose` : 'Asking for prices · waiting for offers', true, () => router.push((n > 1 ? `/offers/${po.id}` : `/asked/${po.id}`) as any), n > 0, 'r:' + po.id);
+          if (po.agent === '1' && !String(po.id).startsWith('tmp_')) return line(po.id, dot('bell'), po.title || tr(po.cat || 'Request'), po.time, n ? tr('getit is handling it · {n} {offers} so far', { n, offers: n === 1 ? 'offer' : 'offers' }) : tr('getit is handling it · asking workers'), true, () => router.push(`/agent/${po.id}` as any), false, 'r:' + po.id);
+          return line(po.id, dot('bell'), po.title || tr(po.cat || 'Request'), po.time, n ? tr('{n} {offers} · tap to choose', { n, offers: n === 1 ? 'offer' : 'offers' }) : tr('Asking for prices · waiting for offers'), true, () => router.push((n > 1 ? `/offers/${po.id}` : `/asked/${po.id}`) as any), n > 0, 'r:' + po.id);
         })}
-        {before.length ? head('Before') : null}
+        {before.length ? head(tr('Before')) : null}
         {before.map((b) => job(b, false))}
       </>
     );
@@ -213,30 +215,22 @@ export default function Jobs() {
           </View>
         </>
       ) : (
-        <T s={34} w={8} lh={1.15} ls={-0.8}>
-          Jobs
-        </T>
+        <T s={34} w={8} lh={1.15} ls={-0.8}>{tr('Jobs')}</T>
       )}
       {work && !sel.on ? (
         <>
           <View style={{ marginTop: 16, paddingVertical: 16, paddingHorizontal: 18, borderRadius: 22, backgroundColor: RED }}>
-            <T s={13} w={7} c="#ffffff">
-              This week
-            </T>
-            <T s={30} w={8} ls={-0.6} c="#ffffff" style={{ marginTop: 2 }}>
-              {week.total.toLocaleString('en-US')} FCFA
-            </T>
-            <T s={13} c="#ffffff" style={{ marginTop: 2 }}>
-              {week.jobs} {week.jobs === 1 ? 'job' : 'jobs'} · paid to you directly
-            </T>
+            <T s={13} w={7} c="#ffffff">{tr('This week')}</T>
+            <T s={30} w={8} ls={-0.6} c="#ffffff" style={{ marginTop: 2 }}>{money(week.total, week.cur)}</T>
+            <T s={13} c="#ffffff" style={{ marginTop: 2 }}>{tr('{jobs} {jobs2} · paid to you directly', { jobs: week.jobs, jobs2: week.jobs === 1 ? 'job' : 'jobs' })}</T>
           </View>
           <View style={{ marginTop: 16 }}>
             <Seg
               ids="jobs"
               items={[
-                ['active', 'Active'],
-                ['offers', sent.length ? `Offers · ${sent.length}` : 'Offers'],
-                ['done', 'Done'],
+                ['active', tr('Active')],
+                ['offers', sent.length ? tr('Offers · {length}', { length: sent.length }) : tr('Offers')],
+                ['done', tr('Done')],
               ]}
               value={tab}
               onChange={setTab}

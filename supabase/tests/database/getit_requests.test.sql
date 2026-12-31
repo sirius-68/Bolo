@@ -9,6 +9,7 @@ insert into auth.users (id, email, raw_user_meta_data) values
   ('c0000000-0000-0000-0000-0000000000c3', 'rest@test.getit', '{"name": "Rest"}'),
   ('d0000000-0000-0000-0000-0000000000d4', 'tess@test.getit', '{"name": "Tess"}'),
   ('e0000000-0000-0000-0000-0000000000e5', 'bloc@test.getit', '{"name": "Bloc"}');
+update public.profiles set city = 'Buea'; -- (a new account has no town until the person gives one)
 -- Paul is an available plumber; Rest is a plumber who paused; Tess is a tailor; Bloc is a plumber Hira blocked
 update public.profiles set skills = '{Plumber}', work_status = 'open' where id = 'b0000000-0000-0000-0000-0000000000b2';
 update public.profiles set skills = '{Plumber}', work_status = 'off' where id = 'c0000000-0000-0000-0000-0000000000c3';

@@ -19,6 +19,7 @@ import { areaLabel, findWorkers, hasArea, isNear, kmText, localWorkers, plural }
 import { GIcon } from '../src/g/icons';
 import { BRAND, useG } from '../src/g/theme';
 import { Big, Face, Link, Round, Screen, T } from '../src/g/ui';
+import { tr } from '../src/logic/lang';
 
 /** Workers found for a need: the best match on top with one tap to call, the others below. */
 export default function Workers() {
@@ -32,7 +33,7 @@ export default function Workers() {
   // the service under the skill the words pointed at ("House wiring"), and what they said about when and how much
   const service = typeof p.service === 'string' && p.service ? p.service : serviceFor(trade, need);
   const when = (['now', 'today', 'tomorrow', 'week'] as Want[]).find((w) => w === p.when) || null;
-  const budget = +(p.budget || 0) >= 100 ? Math.round(+p.budget!) : null;
+  const budget = +(p.budget || 0) > 0 ? Math.round(+p.budget!) : null;
   const [tries, setTries] = useState<Tries | null>(null);
   useEffect(() => {
     if (db.loggedIn) void agentLeft().then(setTries);
@@ -69,7 +70,7 @@ export default function Workers() {
   // the top worker's ratings, per service: the number shown says what it is for
   const rows = useServiceRatings(topId || '');
   const shown = top ? ratingFor(rows, service, top.rate, +top.reviews || 0) : null;
-  const scope = top ? (shown?.own && service ? `for ${service.toLowerCase()}` : scopeOf(rows, +top.reviews || 0)) : '';
+  const scope = top ? (shown?.own && service ? tr('for {service}', { service: service.toLowerCase() }) : scopeOf(rows, +top.reviews || 0)) : '';
   const stat = (value: React.ReactNode, label: string) => (
     <View style={{ flex: 1, paddingVertical: 10, paddingHorizontal: 6, borderRadius: 16, backgroundColor: t.card2, alignItems: 'center' }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>{value}</View>
@@ -87,24 +88,24 @@ export default function Workers() {
     <Screen top={0}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 28 + ins.bottom }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 16 }}>
-          <Round testID="workers-close" icon="x" label="Back" onPress={close} />
-          <Round icon="share" label="Share" onPress={() => void Share.share({ message: `I’m looking for help with “${need}” on getit.` }).catch(() => {})} />
+          <Round testID="workers-close" icon="x" label={tr('Back')} onPress={close} />
+          <Round icon="share" label={tr('Share')} onPress={() => void Share.share({ message: tr('I’m looking for help with “{need}” on getit.', { need }) }).catch(() => {})} />
         </View>
         <View style={{ paddingHorizontal: 20, paddingTop: 14 }}>
           <T s={13} w={8} ls={0.4} c={t.accent}>
-            {(!list.length ? (state === 'loading' ? `Looking for ${many}` : many) : !knowArea ? `${list.length} ${list.length === 1 ? trade : many} on getit` : nearN ? `${nearN} ${nearN === 1 ? trade : many} near you` : `No ${many} near you yet · ${list.length} in other towns`).toUpperCase()}
+            {(!list.length ? (state === 'loading' ? tr('Looking for {many}', { many }) : many) : !knowArea ? tr('{length} {x} on getit', { length: list.length, x: list.length === 1 ? trade : many }) : nearN ? tr('{nearN} {x} near you', { nearN, x: nearN === 1 ? trade : many }) : tr('No {many} near you yet · {length} in other towns', { many, length: list.length })).toUpperCase()}
           </T>
           <T s={28} w={8} lh={1.15} ls={-0.6} style={{ marginTop: 4, marginBottom: 2 }}>
             {need}
           </T>
           <T s={14} c={t.muted}>
-            {hasArea() ? `${areaLabel()} · free to contact` : list.length && !knowArea ? 'Choose your area to see who is near you · free to contact' : 'Free to contact'}
+            {hasArea() ? tr('{area} · free to contact', { area: areaLabel() }) : list.length && !knowArea ? tr('Choose your area to see who is near you · free to contact') : tr('Free to contact')}
           </T>
         </View>
 
         {top && topId ? (
           <View style={{ marginHorizontal: 16, marginTop: 16, padding: 18, borderRadius: 28, backgroundColor: t.card, borderWidth: 1, borderColor: t.line }}>
-            <Pressable testID="workers-top" accessibilityRole="button" accessibilityLabel={`See ${fname(top.name)}’s profile`} onPress={() => (tap(), router.push(`/profile/${topId}${service ? `?service=${encodeURIComponent(service)}` : ''}` as any))} style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+            <Pressable testID="workers-top" accessibilityRole="button" accessibilityLabel={tr('See {name}’s profile', { name: fname(top.name) })} onPress={() => (tap(), router.push(`/profile/${topId}${service ? `?service=${encodeURIComponent(service)}` : ''}` as any))} style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
               <Face name={top.name} photo={top.photo} size={68} />
               <View style={{ flex: 1, minWidth: 0 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -114,7 +115,7 @@ export default function Workers() {
                   {top.verified ? <GIcon name="tick" size={18} /> : null}
                 </View>
                 <T s={14} c={t.muted} lines={1} style={{ marginTop: 2 }}>
-                  {[service && does(topId) ? service : trade, kmText(top) ? `${kmText(top)} away` : top.area, isNear(topId) === false ? 'not in your town' : ''].filter(Boolean).join(' · ')}
+                  {[tr(service && does(topId) ? service : trade), kmText(top) ? tr('{kmText} away', { kmText: kmText(top) }) : top.area, isNear(topId) === false ? tr('not in your town') : ''].filter(Boolean).join(' · ')}
                 </T>
               </View>
               <GIcon name="chev" size={18} color={t.muted} />
@@ -127,17 +128,15 @@ export default function Workers() {
                     <GIcon name="star" size={15} />
                   </>
                 ) : (
-                  num('New')
+                  num(tr('New'))
                 ),
-                shown && shown.stars ? 'Rating' : 'Not rated yet',
+                shown && shown.stars ? tr('Rating') : tr('Not rated yet'),
               )}
-              {stat(num(shown?.n || 0), (shown?.n || 0) === 1 ? 'Rating given' : 'Ratings given')}
-              {stat(num(top.jobs || 0), 'Jobs done')}
+              {stat(num(shown?.n || 0), (shown?.n || 0) === 1 ? tr('Rating given') : tr('Ratings given'))}
+              {stat(num(top.jobs || 0), tr('Jobs done'))}
             </View>
             {shown && shown.stars && scope ? (
-              <T testID="workers-scope" s={13} lh={1.45} c={t.muted} style={{ marginTop: 8 }}>
-                {shown.own ? `${shown.stars.toFixed(1)} ★ is ${scope} only (${shown.n} ${shown.n === 1 ? 'rating' : 'ratings'}).` : `${shown.stars.toFixed(1)} ★ is ${scope}${service ? `, none yet for ${service.toLowerCase()}` : ''}.`} See the profile for each service.
-              </T>
+              <T testID="workers-scope" s={13} lh={1.45} c={t.muted} style={{ marginTop: 8 }}>{tr('{x} See the profile for each service.', { x: shown.own ? tr('{stars} ★ is {scope} only ({n} {ratings}).', { stars: shown.stars.toFixed(1), scope, n: shown.n, ratings: shown.n === 1 ? 'rating' : 'ratings' }) : tr('{stars} ★ is {scope}{x}.', { stars: shown.stars.toFixed(1), scope, x: service ? tr(', none yet for {service}', { service: service.toLowerCase() }) : '' }) })}</T>
             ) : null}
             {review ? (
               <T s={14} lh={1.5} lines={3} style={{ marginTop: 14 }}>
@@ -152,8 +151,8 @@ export default function Workers() {
               </T>
             ) : null}
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
-              <Big testID="workers-call" icon="phone" title={`Call ${fname(top.name)}`} style={{ flex: 1 }} onPress={() => withAccount(`call ${fname(top.name)}`, () => void startCall(topId, 'voice'))} />
-              <Round testID="workers-chat" icon="chat" label={`Message ${fname(top.name)}`} size={56} bg={t.card2} plain onPress={() => openChat(topId)} />
+              <Big testID="workers-call" icon="phone" title={tr('Call {name}', { name: fname(top.name) })} style={{ flex: 1 }} onPress={() => withAccount(tr('call {name}', { name: fname(top.name) }), () => void startCall(topId, 'voice'))} />
+              <Round testID="workers-chat" icon="chat" label={tr('Message {name}', { name: fname(top.name) })} size={56} bg={t.card2} plain onPress={() => openChat(topId)} />
             </View>
           </View>
         ) : state === 'loading' ? (
@@ -163,12 +162,12 @@ export default function Workers() {
         ) : (
           <View style={{ marginHorizontal: 16, marginTop: 16, padding: 20, borderRadius: 28, backgroundColor: t.card, borderWidth: 1, borderColor: t.line }}>
             <T s={20} w={8} lh={1.25} ls={0}>
-              {state === 'failed' ? 'We couldn’t look right now' : `No ${many} on getit near you yet`}
+              {state === 'failed' ? tr('We couldn’t look right now') : tr('No {many} on getit near you yet', { many })}
             </T>
             <T s={14} lh={1.5} c={t.muted} style={{ marginTop: 6 }}>
-              {state === 'failed' ? 'Check your connection and try again.' : 'getit is new here. You can still ask for prices: your request stays open, and we tell you the moment someone who offers this joins.'}
+              {state === 'failed' ? tr('Check your connection and try again.') : tr('getit is new here. You can still ask for prices: your request stays open, and we tell you the moment someone who offers this joins.')}
             </T>
-            {state === 'failed' ? <Big title="Try again" h={48} onPress={load} style={{ marginTop: 16, alignSelf: 'flex-start' }} /> : null}
+            {state === 'failed' ? <Big title={tr('Try again')} h={48} onPress={load} style={{ marginTop: 16, alignSelf: 'flex-start' }} /> : null}
           </View>
         )}
 
@@ -179,14 +178,10 @@ export default function Workers() {
             </T>
           </View>
           <View style={{ flex: 1, gap: 2 }}>
-            <T s={15} w={8}>
-              Let getit handle it
-            </T>
-            <T s={13} lh={1.4} c={t.muted}>
-              It asks {many}, checks prices against your budget and brings you the best offer
-            </T>
+            <T s={15} w={8}>{tr('Let getit handle it')}</T>
+            <T s={13} lh={1.4} c={t.muted}>{tr('It asks {many}, checks prices against your budget and brings you the best offer', { many })}</T>
             <T testID="workers-agent-left" s={12} w={7} c={t.accent} style={{ marginTop: 2 }}>
-              {tries?.pro ? 'Included in getit Pro' : tries && tries.used >= tries.free ? 'Free tries used · part of getit Pro' : `${triesLeft(tries)} free ${triesLeft(tries) === 1 ? 'try' : 'tries'}`}
+              {tries?.pro ? tr('Included in getit Pro') : tries && tries.used >= tries.free ? tr('Free tries used · part of getit Pro') : tr('{triesLeft} free {tries}', { triesLeft: triesLeft(tries), tries: triesLeft(tries) === 1 ? 'try' : 'tries' })}
             </T>
           </View>
           <GIcon name="chev" size={18} color={t.muted} />
@@ -197,12 +192,8 @@ export default function Workers() {
             <GIcon name="bell" size={20} color={t.accent} />
           </View>
           <View style={{ flex: 1, gap: 2 }}>
-            <T s={15} w={8}>
-              Get prices from {many} nearby
-            </T>
-            <T s={13} c={t.muted}>
-              They send offers, you pick one. We keep you posted
-            </T>
+            <T s={15} w={8}>{tr('Get prices from {many} nearby', { many })}</T>
+            <T s={13} c={t.muted}>{tr('They send offers, you pick one. We keep you posted')}</T>
           </View>
           <GIcon name="chev" size={18} color={t.muted} />
         </Pressable>
@@ -210,23 +201,23 @@ export default function Workers() {
         {more.length ? (
           <>
             <T s={17} w={8} style={{ marginHorizontal: 20, marginTop: 22, marginBottom: 10 }}>
-              {!knowArea ? `More ${many}` : more.every((id) => isNear(id) === true) ? `More ${many} nearby` : more.some((id) => isNear(id) === true) ? `More ${many}: nearby first, then other towns` : `${many.charAt(0).toUpperCase() + many.slice(1)} in other towns`}
+              {!knowArea ? tr('More {many}', { many }) : more.every((id) => isNear(id) === true) ? tr('More {many} nearby', { many }) : more.some((id) => isNear(id) === true) ? tr('More {many}: nearby first, then other towns', { many }) : tr('{x} in other towns', { x: many.charAt(0).toUpperCase() + many.slice(1) })}
             </T>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 4, gap: 10 }}>
               {more.map((id) => {
                 const m = db.P[id];
                 return (
-                  <Pressable key={id} testID={`workers-more-${id}`} accessibilityRole="button" accessibilityLabel={`Show ${m.name}`} onPress={() => (tap(), setPick(id))} style={({ pressed }) => ({ width: 196, padding: 14, gap: 10, borderRadius: 22, borderWidth: 1, borderColor: t.line, backgroundColor: t.card, opacity: pressed ? 0.8 : 1 })}>
+                  <Pressable key={id} testID={`workers-more-${id}`} accessibilityRole="button" accessibilityLabel={tr('Show {name}', { name: m.name })} onPress={() => (tap(), setPick(id))} style={({ pressed }) => ({ width: 196, padding: 14, gap: 10, borderRadius: 22, borderWidth: 1, borderColor: t.line, backgroundColor: t.card, opacity: pressed ? 0.8 : 1 })}>
                     <Face name={m.name} photo={m.photo} size={44} />
                     <View style={{ gap: 2 }}>
                       <T s={15} w={8} lines={1}>
                         {m.name}
                       </T>
                       <T s={13} c={t.muted} lines={1}>
-                        {[m.rate ? `${m.rate.toFixed(1)} ★${(m.services || []).length > 1 ? ' overall' : ''}` : 'New', kmText(m) || (isNear(id) === false ? m.area : '')].filter(Boolean).join(' · ')}
+                        {[m.rate ? `${m.rate.toFixed(1)} ★${(m.services || []).length > 1 ? tr(' overall') : ''}` : tr('New'), kmText(m) || (isNear(id) === false ? m.area : '')].filter(Boolean).join(' · ')}
                       </T>
                       <T s={12} w={7} c={service && does(id) ? t.accent : t.muted} lines={1}>
-                        {service && does(id) ? `Does ${service.toLowerCase()}` : (m.services || []).length ? `${m.services!.length} ${m.services!.length === 1 ? 'service' : 'services'}` : trade}
+                        {service && does(id) ? tr('Does {service}', { service: service.toLowerCase() }) : (m.services || []).length ? `${m.services!.length} ${m.services!.length === 1 ? 'service' : 'services'}` : trade}
                       </T>
                     </View>
                   </Pressable>
@@ -236,7 +227,7 @@ export default function Workers() {
           </>
         ) : null}
         <View style={{ alignItems: 'center', paddingTop: 12 }}>
-          <Link testID="workers-change" title={canListen() ? 'Not right? Say it again' : 'Not right? Change it'} onPress={() => (canListen() ? router.replace('/listen' as any) : close())} />
+          <Link testID="workers-change" title={canListen() ? tr('Not right? Say it again') : tr('Not right? Change it')} onPress={() => (canListen() ? router.replace('/listen' as any) : close())} />
         </View>
       </ScrollView>
     </Screen>

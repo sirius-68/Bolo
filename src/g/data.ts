@@ -1,13 +1,16 @@
 /* What the getit screens need from the data model: the mode (hiring or working), turning what someone
    typed into a trade, and finding workers for it. */
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { db, Person } from '../data/db';
+import { db, Person, Post } from '../data/db';
 import { CATS, detectCat } from '../data/catalog';
 import { serviceFor, servicesOf } from '../../supabase/functions/_shared/services';
 import { supabase } from '../lib/supabase';
 import { bump } from '../logic/live';
 import { cityLabel, kmOf } from '../logic/core';
-import { PROFILE_COLS, PROFILE_RAW, isBlocked, personFrom } from '../logic/server';
+import { PROFILE_COLS, PROFILE_RAW, haversine, isBlocked, personFrom } from '../logic/server';
+import { isFr, tr } from '../logic/lang';
+import { whenKey, whenText } from '../logic/when';
+import { amount, distText, leastOf, money, myCountry, myCur, readPrice } from '../logic/money';
 
 /* ---------------- hiring or working ---------------- */
 export const mode = (): 'hire' | 'work' => (db.user.mode === 'work' ? 'work' : 'hire');
@@ -41,7 +44,7 @@ export function areaLabel() {
   const home = (db.PR.area?.home || '').trim();
   const city = cityLabel();
   if (home && city && home.toLowerCase() !== city.toLowerCase()) return `${home}, ${city}`;
-  return city || home || 'Choose your area';
+  return city || home || tr('Choose your area');
 }
 /** False until a city or neighbourhood is known (from location, or chosen by hand). */
 export const hasArea = () => !!(cityLabel() || (db.PR.area?.home || '').trim());
@@ -80,14 +83,47 @@ const HINTS: [string, RegExp][] = [
   ['Writer', /write|cv\b|letter|translate|proofread/],
   ['Accountant', /account|tax|bookkeep|payroll/],
 ];
+/** The same in French, for words without their accents (see plain). Whole-sentence cases come first. */
+const HINTS_FR: [string, RegExp][] = [
+  ['Builder', /fuite.*(toit|plafond)|toit.*fuite/],
+  ['Nurse', /prise de sang|infirm|piqure|pansement|personne agee|soins\b|kine(si)?\b|massage/],
+  ['Electrician', /machine a laver|lave-?(linge|vaisselle)|electri|courant|\bprises?\b|lumiere|ampoule|disjonct|cabl|interrupteur|lustre|compteur|solaire|\bclim|frigo|refrigerateur|groupe electrogene/],
+  ['Plumber', /plomb|fuite|evier|robinet|tuyau|toilette|\bwc\b|lavabo|douche|baignoire|chauffe-?eau|canalisation|bouche|siphon/],
+  ['Tailor', /couture|couturi|coudre|cousu|robe\b|retouche|ourlet|pantalon|costume|rideau|fermeture eclair|vetement/],
+  ['Hairdresser', /coiff|tresse|cheveu|barbier|\bbarbe\b|perruque|tissage|maquill|ongle|manucure/],
+  ['Mechanic', /mecan|voiture|moteur|frein|pneu|vidange|batterie|\bmoto\b|scooter|embrayage|carross|garagiste/],
+  ['Cleaner', /\bmenag|nettoy|lessive|repass|laver|vitre/],
+  ['Delivery', /livr(er|aison|eur)|colis|coursier|paquet/],
+  ['Driver', /chauffeur|conduire|conducteur|conduite|aeroport|demenag|camion|\btaxi/],
+  ['Nanny', /nounou|baby|garde d.?enfant|garder (mes|mon|ma|les|nos) (enfant|fils|fille|bebe|petit)/],
+  ['Cook', /cuisinier|cuisiner|traiteur|repas|gateau|patiss|\bchef\b|\bbuffet/],
+  ['Teacher', /\bcours\b|\bprof\b|professeur|devoirs|soutien scolaire|\bmaths?\b|lecon|examen|\bbac\b/],
+  ['Builder', /macon|carrel|peint|peindre|\btoit|toiture|\bmurs?\b|plafond|menuis|charpent|\bporte\b|fenetre|soud(er|eur|ure)|beton|renov|travaux|platre|parquet|bricol|monter un meuble/],
+  ['Designer', /graphi|\blogo|affiche|carte de visite/],
+  ['Developer', /site (web|internet)|application|\bappli\b|logiciel|developpeur|informaticien/],
+  ['Security', /gardien|vigile|securite|videosurveillance/],
+  ['Farmer', /agricul|recolte|jardin|pelouse|gazon|\bhaie|elevage/],
+  ['Events', /mariage|\bfete|evenement|\bsono\b|animateur|anniversaire|bapteme/],
+  ['Writer', /\bcv\b|lettre|redact|tradu(ire|ct)|relecture|discours/],
+  ['Accountant', /comptab|impot|fiche de paie|bilan comptable/],
+  ['Coach', /coach|musculation|entraineur|\byoga/],
+  ['Sales', /vendeur|commercial\b|publicite|reseaux sociaux/],
+  ['Admin', /secretaire|saisie|assistant/],
+];
+/** Lower case, without accents, with plain apostrophes. */
+const plain = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/’/g, "'");
 /** The trade for what someone typed ("my sink is leaking" → Plumber), or null when nothing fits. */
 export function tradeFor(text: string): string | null {
   const q = text.toLowerCase().trim();
   if (!q) return null;
-  const exact = CATS.find(([c]) => q === c.toLowerCase() || q === plural(c));
+  const exact = CATS.find(([c]) => q === c.toLowerCase() || q === pluralEn(c) || q === tr(c).toLowerCase() || q === plural(c));
   if (exact) return exact[0];
-  for (const [trade, re] of HINTS) if (re.test(q)) return trade;
-  const named = CATS.find(([c]) => q.includes(c.toLowerCase()));
+  // both languages are read whatever the app is in; its own comes first
+  const en = () => HINTS.find(([, re]) => re.test(q))?.[0];
+  const fr = () => HINTS_FR.find(([, re]) => re.test(plain(q)))?.[0];
+  const hint = isFr() ? fr() || en() : en() || fr();
+  if (hint) return hint;
+  const named = CATS.find(([c]) => q.includes(c.toLowerCase()) || q.includes(tr(c).toLowerCase()));
   if (named) return named[0];
   // the longer keyword lists used when a job is posted
   const guess = detectCat(q);
@@ -96,18 +132,22 @@ export function tradeFor(text: string): string | null {
 /** What was understood from someone's words: the skill, the service under it (when the words say), a title,
     and, when the person said them, when they want it and what they can pay. */
 export type Understood = { trade: string | null; title: string; service?: string | null; when?: 'now' | 'today' | 'tomorrow' | 'week' | null; budget?: number | null };
+/** An amount with what may stand around it: "€80", "80 euros", "5k", "10 mille", "5000 fcfa". */
+const MONEY_SAID = /([€£$]\s?)?(\d[\d ,.]{0,9}\d|\d)\s*(k|mille|thousand)?\s*(fcfa|cfa|xaf|xof|frs?|francs?|euros?|eur|pounds?|quid|gbp|livres?|dollars?|bucks|usd|chf|kr|kronor|kroner|z[lł]|pln|kc|czk|ft|huf|lei|ron|€|£|\$)?(?![\w€£$])/g;
 /** "today", "now", "5000", "5k", "10 mille": what the words say about when and how much (nothing when they don't). */
 export function hintsOf(text: string): Pick<Understood, 'when' | 'budget'> {
-  const q = ' ' + text.toLowerCase() + ' ';
-  const when = /\b(now|right now|asap|urgent|immediately|tout de suite|maintenant|now now|sharp sharp)\b/.test(q) ? 'now' : /\b(today|aujourd.?hui|this (morning|afternoon|evening)|tonight|ce soir)\b/.test(q) ? 'today' : /\b(tomorrow|demain)\b/.test(q) ? 'tomorrow' : /\b(this week|cette semaine|weekend|week-end|saturday|sunday|monday|tuesday|wednesday|thursday|friday)\b/.test(q) ? 'week' : null;
+  const q = ' ' + plain(text) + ' ';
+  const when = /\b(now|right now|asap|urgent|urgence|immediately|tout de suite|maintenant|des que possible|au plus vite|now now|sharp sharp)\b/.test(q) ? 'now' : /\b(today|aujourd.?hui|this (morning|afternoon|evening)|tonight|ce soir|ce matin|cet apres-?midi)\b/.test(q) ? 'today' : /\b(tomorrow|demain)\b/.test(q) ? 'tomorrow' : /\b(this week|cette semaine|weekend|week-end|saturday|sunday|monday|tuesday|wednesday|thursday|friday|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\b/.test(q) ? 'week' : null;
   let budget: number | null = null;
-  const m = q.match(/(\d[\d ,.]{0,9}\d|\d)\s*(k|mille|thousand)?\s*(fcfa|cfa|xaf|frs?|francs?)?\b/g) || [];
+  const least = leastOf(myCur());
+  const m = q.match(MONEY_SAID) || [];
   for (const hit of m) {
-    const p = hit.match(/(\d[\d ,.]*\d|\d)\s*(k|mille|thousand)?\s*(fcfa|cfa|xaf|frs?|francs?)?/);
+    const p = hit.match(new RegExp(MONEY_SAID.source));
     if (!p) continue;
-    const n = +p[1].replace(/[ ,.]/g, '') * (p[2] ? 1000 : 1);
+    // "49,99" and "49.99" are 50, "1,500" and "1 500" are 1500
+    const n = Math.round(+p[2].replace(/[.,](\d{2})$/, '#$1').replace(/[ ,.]/g, '').replace('#', '.') * (p[3] ? 1000 : 1));
     // a price, not "2 rooms" or "3 children": an amount with a unit, or at least 500
-    if ((p[2] || p[3] || n >= 500) && n >= 100 && n <= 100000000) budget = n;
+    if ((p[1] || p[3] || p[4] || n >= 500) && n >= least && n <= 100000000) budget = n;
   }
   return { when, budget };
 }
@@ -129,16 +169,19 @@ export async function understand(text: string): Promise<Understood> {
         title: typeof d.title === 'string' && d.title.trim() ? titleOf(d.title) : titleOf(said),
         service: (typeof d.service === 'string' && servicesOf(d.trade).includes(d.service) ? d.service : null) || serviceFor(d.trade, said),
         when: hints.when || (['now', 'today', 'tomorrow', 'week'].includes(d.when) ? d.when : null),
-        budget: hints.budget || (Number(d.budget) >= 100 ? Math.round(Number(d.budget)) : null),
+        budget: hints.budget || (Number(d.budget) >= leastOf(myCur()) ? Math.round(Number(d.budget)) : null),
       };
   } catch {}
   return { trade: null, title: titleOf(said), ...hints };
 }
-/** "Plumber" → "plumbers", "Delivery" → "delivery people". */
+const ODD: Record<string, string> = { delivery: 'delivery people', sales: 'sales people', admin: 'admin assistants', security: 'security guards', events: 'event planners', nanny: 'nannies', coach: 'coaches' };
+const pluralEn = (trade: string) => ODD[trade.toLowerCase()] || trade.toLowerCase() + 's';
+/** "Plumber" → "plumbers", "Delivery" → "delivery people", in the app's language. */
 export function plural(trade: string) {
-  const t = trade.toLowerCase();
-  const odd: Record<string, string> = { delivery: 'delivery people', sales: 'sales people', admin: 'admin assistants', security: 'security guards', events: 'event planners', nanny: 'nannies' };
-  return odd[t] || t + 's';
+  const en = pluralEn(trade);
+  const said = tr(en);
+  // a skill in someone's own words has no translation: it is made plural as it is written
+  return said === en && isFr() ? tr(trade).toLowerCase().replace(/([^sxz])$/, '$1s') : said;
 }
 /** A request title from typed words: first letter up, no trailing full stop. */
 export const titleOf = (text: string) => {
@@ -149,11 +192,17 @@ export const titleOf = (text: string) => {
 /* ---------------- workers for a trade ---------------- */
 export type Found = { ids: string[]; failed?: boolean };
 /** Ask the server for people who offer this trade, add them to the local model, and return their ids:
-    closest first, then best rated. Works signed out too (profiles people chose to show are public). */
+    closest first, then best rated. In my country, just across a border, or working online for anyone.
+    Works signed out too (profiles people chose to show are public). */
 export async function findWorkers(trade: string): Promise<Found> {
-  let q = supabase.from('profile_cards').select(PROFILE_COLS).eq('visible', true).neq('work_status', 'off').contains('skills', [trade]).limit(60);
-  if (db.uid) q = q.neq('id', db.uid);
-  const { data, error } = await q;
+  const me = db.user.coord;
+  let { data, error }: { data: any; error: any } = await supabase.rpc('find_workers', { p_trade: trade, p_lng: me?.[0] ?? null, p_lat: me?.[1] ?? null, p_country: myCountry(), p_limit: 80 });
+  if (error && /PGRST202|find_workers/.test(`${error.code} ${error.message}`)) {
+    // a server without that question yet: the plain list
+    let q = supabase.from('profile_cards').select(PROFILE_COLS).eq('visible', true).neq('work_status', 'off').contains('skills', [trade]).limit(60);
+    if (db.uid) q = q.neq('id', db.uid);
+    ({ data, error } = await q);
+  }
   if (error) return { ids: localWorkers(trade), failed: true };
   (data || []).forEach((r: any) => {
     db.P[r.id] = personFrom(r);
@@ -184,34 +233,12 @@ export function isNear(id: string): boolean | null {
   const theirs = town(PROFILE_RAW[id]?.city) || town(p?.area);
   return !!theirs && (theirs === mine || theirs.includes(mine) || mine.includes(theirs));
 }
-/** "1.2 km" from the model's "1.2km away"; empty when the distance isn't known. */
-export const kmText = (p: Person) => {
-  const n = kmOf(p.dist);
-  return n ? `${n} km` : '';
-};
+/** "1.2 km" (or miles) from the model's "1.2km away"; empty when the distance isn't known. */
+export const kmText = (p: Person) => distText(kmOf(p.dist));
 
 /* ---------------- money and dates, as people say them ---------------- */
-/** "XAF 7,500" (how the server keeps it) → "7,500 FCFA". Text that isn't a price is returned as it is. */
-export function money(s?: string | number | null): string {
-  if (s == null || s === '') return '';
-  if (typeof s === 'number') return `${s.toLocaleString('en-US')} FCFA`;
-  const m = s.match(/^\s*XAF\s*([\d,. ]+)(.*)$/i);
-  if (m) return `${m[1].trim()} FCFA${m[2] ? m[2] : ''}`;
-  return /^\d[\d,]*$/.test(s.trim()) ? `${(+s.replace(/,/g, '')).toLocaleString('en-US')} FCFA` : s;
-}
-/** The number in a price ("XAF 7,500" → 7500). */
-export const amount = (s?: string | number | null) => (typeof s === 'number' ? s : +String(s || '').replace(/[^\d]/g, '') || 0);
-const dayFmt = (x: Date) => x.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
-/** A saved day ("Fri 20 Nov, 2 pm") said the way people say it today ("Today, 2 pm"). */
-export function whenText(when?: string | null): string {
-  const w = (when || '').trim();
-  if (!w) return '';
-  const now = new Date();
-  const tom = new Date(now.getTime() + 86400000);
-  if (w.startsWith(dayFmt(now))) return 'Today' + w.slice(dayFmt(now).length);
-  if (w.startsWith(dayFmt(tom))) return 'Tomorrow' + w.slice(dayFmt(tom).length);
-  return w;
-}
+export { amount, money };
+export { whenKey, whenText };
 /** The first letter lowered, for the middle of a sentence ("can come today, 2 pm"). */
 export const low = (s: string) => (s ? s.charAt(0).toLowerCase() + s.slice(1) : s);
 
@@ -238,15 +265,22 @@ export function whereFor(trade: string): Where {
 }
 /** My requests that are still looking for someone. */
 export const myRequests = () => db.POSTS.filter((p) => p.mine && p.kind === 'request' && p.as !== 'business' && p.status !== 'closed' && p.status !== 'booked' && !p.booked);
+/** Too far for work done on the spot (over 100 km, when both places are known). Jobs asked of me come as updates anyway. */
+const tooFar = (p: Post) => {
+  const me = db.user.coord;
+  return p.type !== 'online' && !!me && !!p.coord && haversine(me, p.coord) > 100;
+};
 /** Requests from other people that fit what I do (my trades first). */
 export const jobsForMe = () =>
-  db.POSTS.filter((p) => p.kind === 'request' && !p.mine && p.client !== 'me' && p.status !== 'closed' && p.status !== 'booked' && !p.booked && !isBlocked(p.client || '')).sort(
+  db.POSTS.filter((p) => p.kind === 'request' && !p.mine && p.client !== 'me' && p.status !== 'closed' && p.status !== 'booked' && !p.booked && !isBlocked(p.client || '') && !tooFar(p)).sort(
     (a, b) => +db.user.skills.includes(b.cat || '') - +db.user.skills.includes(a.cat || '') || (b.urgent ? 1 : 0) - (a.urgent ? 1 : 0) || (b.at || 0) - (a.at || 0),
   );
-/** What I earned from jobs both sides closed, since Monday. */
-export function earnedThisWeek(): { total: number; jobs: number } {
+/** What I earned from jobs both sides closed, since Monday. Money of one currency is added up: the one of my
+    latest paid job (someone who moved doesn't see euros added to FCFA). */
+export function earnedThisWeek(): { total: number; jobs: number; cur: string } {
   const now = new Date();
   const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7)).getTime();
   const mine = db.BOOKINGS.filter((b) => b.worker === 'me' && b.state === 'confirmed' && (b.stepAt || 0) >= monday);
-  return { total: mine.reduce((n, b) => n + (b.amt || amount(b.price)), 0), jobs: mine.length };
+  const cur = [...mine].sort((a, b) => (b.stepAt || 0) - (a.stepAt || 0)).map((b) => readPrice(b.price)?.cur).find(Boolean) || myCur();
+  return { total: mine.filter((b) => (readPrice(b.price)?.cur || cur) === cur).reduce((n, b) => n + (b.amt || amount(b.price)), 0), jobs: mine.length, cur };
 }

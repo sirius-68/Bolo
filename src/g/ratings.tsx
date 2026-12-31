@@ -8,6 +8,7 @@ import { GIcon } from './icons';
 import { ServiceRating, loadServiceRatings, serviceRatings } from './services';
 import { useG } from './theme';
 import { T } from './ui';
+import { tr } from '../logic/lang';
 
 /** A worker's ratings per service, loaded once per profile ('me' for my own). */
 export function useServiceRatings(id: string): ServiceRating[] {
@@ -29,10 +30,10 @@ export function scopeOf(rows: ServiceRating[], total: number): string {
   const named = rated.filter((r) => r.service);
   const n = rated.reduce((a, r) => a + r.reviews, 0) || total;
   if (!n) return '';
-  if (named.length >= 2) return `for all ${named.length} services`;
-  if (named.length === 1 && rated.length === 1) return `all for ${named[0].service}`;
-  if (named.length === 1) return `${named[0].service} and other jobs`;
-  return n === 1 ? 'from 1 rating' : `from ${n} ratings`;
+  if (named.length >= 2) return tr('for all {length} services', { length: named.length });
+  if (named.length === 1 && rated.length === 1) return tr('all for {service}', { service: named[0].service });
+  if (named.length === 1) return tr('{service} and other jobs', { service: named[0].service });
+  return n === 1 ? tr('from 1 rating') : tr('from {n} ratings', { n });
 }
 /** The rating to show for one service: their rating for it when they have one, else their combined rating, said as such. */
 export function ratingFor(rows: ServiceRating[], service: string | undefined | null, overall: number, total: number): { stars: number; n: number; own: boolean } {
@@ -48,7 +49,7 @@ export function RatingsByService({ rows, listed, focus }: { rows: ServiceRating[
   const lines: { name: string; r?: ServiceRating; listed: boolean }[] = [
     ...rated.filter((r) => r.service).map((r) => ({ name: r.service, r, listed: listed.some((x) => low(x) === low(r.service)) })),
     ...listed.filter((x) => !rated.some((r) => low(r.service) === low(x))).map((name) => ({ name, listed: true })),
-    ...rated.filter((r) => !r.service).map((r) => ({ name: 'Other jobs', r, listed: true })),
+    ...rated.filter((r) => !r.service).map((r) => ({ name: tr('Other jobs'), r, listed: true })),
   ];
   // the service this person is looking for comes first
   if (focus) lines.sort((a, b) => +(low(b.name) === low(focus)) - +(low(a.name) === low(focus)));
@@ -59,12 +60,10 @@ export function RatingsByService({ rows, listed, focus }: { rows: ServiceRating[
         <View key={x.name + i} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, borderBottomWidth: i === lines.length - 1 ? 0 : 1, borderBottomColor: t.line }}>
           <View style={{ flex: 1 }}>
             <T s={15} w={focus && low(x.name) === low(focus) ? 8 : 6}>
-              {x.name}
+              {tr(x.name)}
             </T>
             {!x.listed ? (
-              <T s={12} c="muted">
-                No longer offered
-              </T>
+              <T s={12} c="muted">{tr('No longer offered')}</T>
             ) : null}
           </View>
           {x.r && x.r.reviews > 0 && x.r.rating ? (
@@ -74,12 +73,12 @@ export function RatingsByService({ rows, listed, focus }: { rows: ServiceRating[
               </T>
               <GIcon name="star" size={14} />
               <T s={13} c="muted">
-                {` · ${x.r.reviews} ${x.r.reviews === 1 ? 'rating' : 'ratings'}`}
+                {` · ${tr('{n} {ratings}', { n: x.r.reviews, ratings: x.r.reviews === 1 ? 'rating' : 'ratings' })}`}
               </T>
             </View>
           ) : (
             <T s={13} c="muted">
-              {x.r && x.r.jobs > 0 ? `${x.r.jobs} ${x.r.jobs === 1 ? 'job' : 'jobs'} · not rated yet` : 'Not rated yet'}
+              {x.r && x.r.jobs > 0 ? tr('{jobs} {jobs2} · not rated yet', { jobs: x.r.jobs, jobs2: x.r.jobs === 1 ? 'job' : 'jobs' }) : tr('Not rated yet')}
             </T>
           )}
         </View>
@@ -92,10 +91,10 @@ export function RatingsByService({ rows, listed, focus }: { rows: ServiceRating[
     "4.6 ★ from 5 ratings", or "New on getit". For lists of offers, where a bare "4.6 ★" would read as being for this job. */
 export function ratingText(rows: ServiceRating[], service: string | undefined | null, overall: number, total: number): string {
   const r = ratingFor(rows, service, overall, total);
-  if (!r.stars) return 'New on getit';
-  if (r.own && service) return `${r.stars.toFixed(1)} ★ for ${service.toLowerCase()} (${r.n})`;
+  if (!r.stars) return tr('New on getit');
+  if (r.own && service) return tr('{stars} ★ for {service} ({n})', { stars: r.stars.toFixed(1), service: service.toLowerCase(), n: r.n });
   const scope = scopeOf(rows, total);
-  return `${r.stars.toFixed(1)} ★ ${scope || 'overall'}${service && rows.some((x) => x.service && x.reviews > 0) ? `, none for ${service.toLowerCase()}` : ''}`;
+  return `${r.stars.toFixed(1)} ★ ${scope || tr('overall')}${service && rows.some((x) => x.service && x.reviews > 0) ? tr(', none for {service}', { service: service.toLowerCase() }) : ''}`;
 }
 /** The same, as a hook for one person (loads their ratings per service once). */
 export function useRatingText(id: string, service: string | undefined | null, overall: number, total: number): string {

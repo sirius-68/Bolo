@@ -13,6 +13,7 @@ import { maybeShowWhatsNew } from '../logic/whatsnew';
 import { GIcon, GIconName } from './icons';
 import { RED, ft, lift, useG } from './theme';
 import { working } from './data';
+import { tr } from '../logic/lang';
 
 /** Space the bar takes at the bottom of a tab screen (bar + gaps), before the phone's own inset. */
 export const TAB_SPACE = 108;
@@ -30,9 +31,9 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
   }, []);
   const unread = db.loggedIn ? unreadMsgs() + unreadNotifs() : 0;
   const tabs: { name: string; icon: GIconName; label: string; dot?: boolean }[] = [
-    { name: 'find', icon: 'find', label: working() ? 'Work' : 'Find' },
-    { name: 'jobs', icon: 'jobs', label: 'Jobs' },
-    { name: 'inbox', icon: 'chat', label: 'Inbox', dot: unread > 0 },
+    { name: 'find', icon: 'find', label: working() ? tr('Work') : tr('Find') },
+    { name: 'jobs', icon: 'jobs', label: tr('Jobs') },
+    { name: 'inbox', icon: 'chat', label: tr('Inbox'), dot: unread > 0 },
   ];
   return (
     <View pointerEvents="box-none" style={{ position: 'absolute', left: 16, right: 16, bottom: 20 + ins.bottom, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -45,7 +46,7 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
               key={x.name}
               testID={`tab-${x.name}`}
               accessibilityRole="tab"
-              accessibilityLabel={x.dot ? `${x.label}, new` : x.label}
+              accessibilityLabel={x.dot ? tr('{label}, new', { label: x.label }) : x.label}
               accessibilityState={{ selected: on }}
               onPress={() => {
                 tap();
@@ -68,7 +69,7 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
       <Pressable
         testID="tab-search"
         accessibilityRole="button"
-        accessibilityLabel="Search"
+        accessibilityLabel={tr('Search')}
         onPress={() => (tap(), router.push('/need' as any))}
         style={({ pressed }) => [{ width: 64, height: 64, borderRadius: 32, borderWidth: 1, borderColor: t.line, backgroundColor: t.bar, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.8 : 1 }, lift(t)]}
       >

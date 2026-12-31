@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks the phone's own ringing for calls that arrive while bolo is closed.
+# Checks the phone's own ringing for calls that arrive while getit is closed.
 #   ring.sh fake   rings without a real call (through the test door of the app's own receiver; needs adb root)
 #   ring.sh real   a second account really calls the account signed in on the emulator (staging), the push
 #                  arrives through Firebase, the locked phone rings full screen, Accept answers the call
@@ -81,13 +81,13 @@ if [ "$MODE" = fake ]; then
   if adb shell dumpsys notification --noredact 2>/dev/null | grep -q "calls:t2"; then say "ok    phone in use: the call shows as a pop-up"; else say "FAIL  phone in use: no pop-up"; fi
   adb shell am broadcast -n $PKG/.call.CallActionReceiver -a $PKG.call.DECLINE --es call t2 --es tag calls:t2 > /dev/null 2>&1
   sleep 2
-  # 4. locked phone, Accept: the phone unlocks and bolo opens on the call
+  # 4. locked phone, Accept: the phone unlocks and getit opens on the call
   lock
   ring t3
   wait_for 10 ringing_screen
   shot 4-locked-before-accept
   if tap_label Accept; then
-    if wait_for 20 sh -c "adb shell dumpsys activity activities | grep -E 'topResumedActivity|ResumedActivity:' | grep -q '$PKG/.MainActivity'"; then say "ok    Accept opens bolo"; else say "FAIL  Accept did not open bolo"; fi
+    if wait_for 20 sh -c "adb shell dumpsys activity activities | grep -E 'topResumedActivity|ResumedActivity:' | grep -q '$PKG/.MainActivity'"; then say "ok    Accept opens getit"; else say "FAIL  Accept did not open getit"; fi
     sleep 6
     shot 5-after-accept; note_state "after accept"
     if adb shell dumpsys notification --noredact 2>/dev/null | grep -q "calls:t3"; then say "FAIL  Accept: still ringing"; else say "ok    Accept stops the ringing"; fi

@@ -6,6 +6,7 @@ import { curBiz, bizName, cityLabel, isW, nowT, madeUpService, ensureSkillList, 
 import { resumeSharing } from './work';
 import { clearSaved } from './persist';
 import { signOut } from './remote';
+import { tr } from './lang';
 
 export const wantsWork = () => db.user.intents.includes('find');
 
@@ -19,7 +20,7 @@ export function startApp(viaLogin = false) {
   // getit: someone who joined to offer a skill (or already lists one) starts in working mode; everyone else starts hiring
   db.user.mode = (viaLogin ? db.user.skills.length > 0 : wantsWork() && !db.user.intents.includes('hire')) ? 'work' : 'hire';
   resumeSharing();
-  toast(viaLogin ? 'Welcome back!' : 'Welcome to getit' + (db.user.name ? ', ' + db.user.name.split(' ')[0] : '') + '!');
+  toast(viaLogin ? tr('Welcome back!') : tr('Welcome to getit') + (db.user.name ? ', ' + db.user.name.split(' ')[0] : '') + '!');
   bump();
 }
 

@@ -12,6 +12,7 @@ import { Fact, Pulse } from '../src/g/parts';
 import { RED, useG } from '../src/g/theme';
 import { goHome } from '../src/g/touch';
 import { Ghost, T } from '../src/g/ui';
+import { tr } from '../src/logic/lang';
 
 export default function WSent() {
   useLive();
@@ -19,7 +20,7 @@ export default function WSent() {
   const ins = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const po = postById(id);
-  const f = fname(P(po?.client || '')?.name || 'the client');
+  const f = fname(P(po?.client || '')?.name || tr('the client'));
   const o = db.myOffers[id];
   return (
     <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: ins.top + 40, paddingHorizontal: 20, paddingBottom: ins.bottom + 28 }}>
@@ -29,19 +30,15 @@ export default function WSent() {
             <GIcon name="send" size={48} color="#ffffff" sw={2.4} />
           </View>
         </Pulse>
-        <T s={26} w={8} ls={-0.6} center style={{ marginTop: 12, marginBottom: 6 }}>
-          Offer sent to {f}
-        </T>
-        <T s={15} lh={1.5} c="muted" center style={{ maxWidth: 290 }}>
-          We’ll tell you as soon as {f} answers.
-        </T>
+        <T s={26} w={8} ls={-0.6} center style={{ marginTop: 12, marginBottom: 6 }}>{tr('Offer sent to {f}', { f })}</T>
+        <T s={15} lh={1.5} c="muted" center style={{ maxWidth: 290 }}>{tr('We’ll tell you as soon as {f} answers.', { f })}</T>
         {o ? (
           <View style={{ alignSelf: 'stretch', marginTop: 22 }}>
-            <Fact label={`Your offer · ${po?.title || 'the job'}`} value={`${money(o.price)} · ${whenText(o.when)}`} />
+            <Fact label={tr('Your offer · {x}', { x: po?.title || tr('the job') })} value={`${money(o.price)} · ${whenText(o.when)}`} />
           </View>
         ) : null}
       </View>
-      <Ghost testID="wsent-back" title="Back to work" onPress={goHome} />
+      <Ghost testID="wsent-back" title={tr('Back to work')} onPress={goHome} />
     </View>
   );
 }

@@ -2,6 +2,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import { File, Paths } from 'expo-file-system';
 import { toast } from '../g/notice';
+import { tr } from './lang';
 
 /** Copy a picked file into app storage so it survives restarts. */
 function keep(uri: string) {
@@ -84,13 +85,13 @@ export async function pickImage(opts: { camera?: boolean; square?: boolean; fron
     try {
       const p = await ImagePicker.requestCameraPermissionsAsync();
       if (!p.granted) {
-        toast('Allow camera access in your phone settings');
+        toast(tr('Allow camera access in your phone settings'));
         return null;
       }
       r = await ImagePicker.launchCameraAsync({ ...base, cameraType: opts.front ? ImagePicker.CameraType.front : ImagePicker.CameraType.back });
     } catch (e) {
       note('camera', e);
-      toast('Couldn’t open the camera. You can upload a photo instead');
+      toast(tr('Couldn’t open the camera. You can upload a photo instead'));
       return null;
     }
   } else {
@@ -109,7 +110,7 @@ export async function pickImage(opts: { camera?: boolean; square?: boolean; fron
           return 'uri:' + keep(await shrink({ uri: d.assets[0].uri }, opts.square ? 800 : 1600));
         } catch (e3) {
           note('files', e3);
-          toast('Couldn’t open your photos. Check that getit may see photos in your phone settings');
+          toast(tr('Couldn’t open your photos. Check that getit may see photos in your phone settings'));
           return null;
         }
       }
@@ -119,7 +120,7 @@ export async function pickImage(opts: { camera?: boolean; square?: boolean; fron
   const a = r.assets[0];
   const bad = a.mimeType && !/^image\//i.test(a.mimeType);
   if (bad) {
-    toast('Choose a photo (not a video or a file)');
+    toast(tr('Choose a photo (not a video or a file)'));
     return null;
   }
   return 'uri:' + keep(await shrink(a, opts.square ? 800 : 1600));
@@ -130,8 +131,8 @@ const OK_TYPES = /^image\/(jpe?g|png|webp|heic|heif)$/i;
 const OK_EXT = /\.(jpe?g|png|webp|heic|heif)$/i;
 function checkAsset(a: ImagePicker.ImagePickerAsset): string | null {
   const type = a.mimeType || '';
-  if (type ? !OK_TYPES.test(type) : !OK_EXT.test(a.fileName || a.uri)) return 'Only JPG, PNG, WebP or HEIC photos';
-  if (a.fileSize && a.fileSize > MAX_PHOTO_MB * 1024 * 1024) return `Photos must be under ${MAX_PHOTO_MB} MB`;
+  if (type ? !OK_TYPES.test(type) : !OK_EXT.test(a.fileName || a.uri)) return tr('Only JPG, PNG, WebP or HEIC photos');
+  if (a.fileSize && a.fileSize > MAX_PHOTO_MB * 1024 * 1024) return tr('Photos must be under {MAXPHOTOMB} MB', { MAXPHOTOMB: MAX_PHOTO_MB });
   return null;
 }
 export async function pickDocument(types: string[] = ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document']): Promise<{ name: string; size: number; uri: string; mime?: string } | null> {
@@ -142,7 +143,7 @@ export async function pickDocument(types: string[] = ['application/pdf', 'applic
     const a = r.assets[0];
     return { name: a.name, size: a.size || 120 * 1024, uri: a.uri, mime: a.mimeType };
   } catch {
-    toast('Couldn’t open your files');
+    toast(tr('Couldn’t open your files'));
     return null;
   }
 }

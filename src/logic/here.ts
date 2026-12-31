@@ -1,5 +1,6 @@
 /* Where the person is: live GPS position and the city name it resolves to.
    Used by the map, distances and the "city" shown in headers. Works anywhere in the world. */
+import { lang } from './lang';
 import * as Location from 'expo-location';
 import { db } from '../data/db';
 import { bump } from './live';
@@ -112,7 +113,7 @@ async function geo(path: string, params: string): Promise<Place[]> {
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), 6000);
   try {
-    const r = await fetch(`${GEO}${path}.json?${params}&language=en&access_token=${MAPBOX_TOKEN}`, { signal: ctl.signal });
+    const r = await fetch(`${GEO}${path}.json?${params}&language=${lang()}&access_token=${MAPBOX_TOKEN}`, { signal: ctl.signal });
     if (!r.ok) return [];
     const j = await r.json();
     const seen = new Set<string>();

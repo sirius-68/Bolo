@@ -8,6 +8,7 @@ insert into auth.users (id, email, raw_user_meta_data) values
   ('b0000000-0000-0000-0000-0000000000b2', 'hira@test.getit', '{"name": "Hira"}'),
   ('c0000000-0000-0000-0000-0000000000c3', 'paul@test.getit', '{"name": "Paul"}'),
   ('d0000000-0000-0000-0000-0000000000d4', 'rest@test.getit', '{"name": "Rest"}');
+update public.profiles set city = 'Buea'; -- (a new account has no town until the person gives one)
 insert into public.admin_users (user_id, role) values ('a0000000-0000-0000-0000-0000000000a1', 'moderator');
 -- Paul is an available plumber, Rest a plumber who paused; Hira and Ada hire
 update public.profiles set skills = '{Plumber}', work_status = 'open' where id = 'c0000000-0000-0000-0000-0000000000c3';

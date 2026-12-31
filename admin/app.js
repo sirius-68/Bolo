@@ -39,6 +39,14 @@ function ago(d) {
   return new Date(d).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 }
 const num = (n) => Number(n || 0).toLocaleString();
+/** An amount with its currency: 1500, "EUR" → "€1,500"; FCFA for the franc of Cameroon and West Africa. */
+const cash = (n, cur) => {
+  const sign = { EUR: '€', GBP: '£', USD: '$' }[cur];
+  return sign ? sign + num(n) : `${num(n)} ${['XAF', 'XOF'].includes(cur) ? 'FCFA' : cur}`;
+};
+const curOf = (price) => (String(price || '').match(/^\s*([A-Z]{3})\s*\d/) || [])[1] || 'XAF';
+/** A price as the app saves it ("EUR 1,500") → "€1,500". Words ("Agreed by call") stay. */
+const priceText = (price) => (/\d/.test(String(price || '')) ? cash(Number(String(price).replace(/[^\d]/g, '')) || 0, curOf(price)) : price || '—');
 const initials = (n) => (n || '?').trim().split(/\s+/).slice(0, 2).map((x) => x[0]).join('').toUpperCase();
 const pill = (text, kind) => h('span', { class: 'pill' + (kind ? ' ' + kind : '') }, text);
 const kv = (pairs) => h('dl', { class: 'kv' }, pairs.filter((p) => p && p[1] != null && p[1] !== '').map(([k, v]) => [h('dt', {}, k), h('dd', {}, v)]));
@@ -635,9 +643,10 @@ const filters = { requests: 'open', rq: '', jobs: 'live', jq: '', ids: 'pending'
 
 PAGES.overview = async () => {
   const days = filters.days;
-  const [o, st, audit, admins] = await Promise.all([
+  const [o, st, land, audit, admins] = await Promise.all([
     rpc('admin_overview'),
     rpc('admin_stats', { p_days: days }).catch((e) => ({ error: e.message })),
+    rpc('admin_countries', { p_days: days }).catch(() => null),
     rpc('admin_audit', { p_limit: 8 }).catch(() => []),
     rpc('admin_admins').catch(() => []),
   ]);
@@ -661,7 +670,9 @@ PAGES.overview = async () => {
     card('peach', 'calendar', 'Workers booked', 'bookings', `${num(o.bookings_done)} jobs confirmed done in all`),
   );
   const tile = (label, n, sub) => h('div', { class: 'tile' }, h('span', { class: 'muted tiny' }, label), h('b', { class: 'num' }, num(n)), sub ? h('span', { class: 'tiny faint' }, sub) : null);
-  const tiles = h('div', { class: 'tiles' }, tile('Workers', o.workers, o.workers != null ? `${num(o.workers_open)} available now` : null), tile('Prices sent', S ? S.now.offers : null, `last ${days} days`), tile('Jobs done', S ? S.now.done : o.bookings_done, S ? `${num(S.now.paid)} FCFA paid to workers` : 'in all'), tile('Messages', S ? S.now.messages : o.messages_7d, S ? `last ${days} days` : 'last 7 days'), tile('Calls', S ? S.now.calls : o.calls_7d, S ? `last ${days} days` : 'last 7 days'), tile('Reports', S ? S.now.reports : q.reports, S ? `last ${days} days` : 'open'));
+  // (a server without the per-currency sums yet only knew FCFA)
+  const paid = land ? (land.paid || []).slice(0, 3).map((x) => cash(x.amount, x.cur)).join(' + ') || 'nothing' : S ? cash(S.now.paid, 'XAF') : '';
+  const tiles = h('div', { class: 'tiles' }, tile('Workers', o.workers, o.workers != null ? `${num(o.workers_open)} available now` : null), tile('Prices sent', S ? S.now.offers : null, `last ${days} days`), tile('Jobs done', S ? S.now.done : o.bookings_done, S ? `${paid} paid to workers` : 'in all'), tile('Messages', S ? S.now.messages : o.messages_7d, S ? `last ${days} days` : 'last 7 days'), tile('Calls', S ? S.now.calls : o.calls_7d, S ? `last ${days} days` : 'last 7 days'), tile('Reports', S ? S.now.reports : q.reports, S ? `last ${days} days` : 'open'));
 
   let charts = null;
   if (S) {
@@ -680,14 +691,18 @@ PAGES.overview = async () => {
       bar.style.width = Math.max(2, (n / top) * 100) + '%';
       return h('div', { class: 'frow' }, h('div', { class: 'row between tiny' }, h('span', {}, l), h('span', { class: 'num' }, h('b', {}, num(n)), i ? h('span', { class: 'faint' }, ' · ' + (top ? Math.round((n / top) * 100) : 0) + '%') : null)), h('div', { class: 'ftrack' }, bar));
     }));
-    const cmax = Math.max(1, ...S.cities.map((c) => c.n));
-    const cities = S.cities.length
-      ? h('div', { class: 'col tight' }, S.cities.map((c) => {
-          const bar = h('div', { class: 'cbar' });
-          bar.style.width = (c.n / cmax) * 100 + '%';
-          return h('div', { class: 'crow' }, h('span', { class: 'row small' }, icon('pin', 14), c.city), h('div', { class: 'ctrack' }, bar), h('b', { class: 'num small' }, num(c.n)));
-        }))
-      : empty('No cities yet');
+    /** Places with how many people are in each, as bars. */
+    const places = (list) => {
+      const max = Math.max(1, ...list.map((c) => c.n));
+      return h('div', { class: 'col tight' }, list.map((c) => {
+        const bar = h('div', { class: 'cbar' });
+        bar.style.width = (c.n / max) * 100 + '%';
+        return h('div', { class: 'crow' }, h('span', { class: 'row small' }, icon('pin', 14), c.name), h('div', { class: 'ctrack' }, bar), h('b', { class: 'num small' }, num(c.n)));
+      }));
+    };
+    const cities = S.cities.length ? places(S.cities.map((c) => ({ name: c.city, n: c.n }))) : empty('No cities yet');
+    const lands = new Intl.DisplayNames(['en'], { type: 'region' });
+    const countries = (land?.countries || []).slice(0, 6).map((c) => ({ name: lands.of(c.country) || c.country, n: c.people }));
     const bs = S.bookings_by_state || {};
     // which skills people ask for, whether those requests got a price and a booking, and how many workers offer the skill
     const TR = S.trades || [];
@@ -721,7 +736,7 @@ PAGES.overview = async () => {
       h(
         'div',
         { class: 'grid-2 gap' },
-        h('section', { class: 'panel o6' }, h('div', { class: 'panel-head' }, h('h3', {}, 'Top cities')), cities),
+        h('section', { class: 'panel o6' }, h('div', { class: 'panel-head' }, h('h3', {}, 'Top cities')), cities, countries.length > 1 ? [h('div', { class: 'panel-head gap' }, h('h3', {}, 'Countries')), places(countries)] : null),
         h('section', { class: 'panel p2 o8' }, h('div', { class: 'panel-head' }, h('h3', {}, 'Bookings by stage'), h('span', { class: 'tiny faint' }, 'all time')), h('div', { class: 'stages' }, STATES.map(([k, l, c]) => {
           const sw = h('i', { class: 'sw' });
           sw.style.background = c;
@@ -991,7 +1006,7 @@ PAGES.requests = async () => {
       btn.disabled = true;
       try {
         const of = await rpc('admin_request_offers', { p_post: r.id });
-        put(offersBox, h('div', { class: 'col tight' }, of.map((x) => h('div', { class: 'quote row wrap small' }, h('b', {}, x.worker || 'Deleted account'), h('span', { class: 'num' }, (Number(String(x.price).replace(/[^\d]/g, '')) || 0).toLocaleString() + ' FCFA'), x.when_text ? h('span', { class: 'muted' }, x.when_text) : null, x.note ? h('span', { class: 'grow muted clip' }, '“' + x.note + '”') : h('span', { class: 'grow' }), h('span', { class: 'tiny faint' }, ago(x.created_at)), h('button', { class: 'btn sm', onclick: () => person(x.worker_id) }, 'See worker')))));
+        put(offersBox, h('div', { class: 'col tight' }, of.map((x) => h('div', { class: 'quote row wrap small' }, h('b', {}, x.worker || 'Deleted account'), h('span', { class: 'num' }, priceText(x.price)), x.when_text ? h('span', { class: 'muted' }, x.when_text) : null, x.note ? h('span', { class: 'grow muted clip' }, '“' + x.note + '”') : h('span', { class: 'grow' }), h('span', { class: 'tiny faint' }, ago(x.created_at)), h('button', { class: 'btn sm', onclick: () => person(x.worker_id) }, 'See worker')))));
       } catch (e) {
         say(e);
         btn.disabled = false;
@@ -1056,7 +1071,7 @@ PAGES.jobs = async () => {
     if (/admin_jobs|schema cache|does not exist/i.test(e.message)) return [head('Jobs', 'Workers who were booked.'), empty('Not available yet', 'This page needs the latest server update.')];
     throw e;
   }
-  const price = (b) => (b.amount ? Number(b.amount).toLocaleString() + ' FCFA' : b.price || '—');
+  const price = (b) => (b.amount ? cash(b.amount, curOf(b.price)) : b.price || '—');
   const list = rows.map((b) => {
     const at = STEPS.findIndex((x) => x[0] === b.state);
     const st = JOB_STATE[b.state] || [b.state, ''];
@@ -1087,13 +1102,15 @@ PAGES.jobs = async () => {
       ),
     );
   });
-  const exp = () => downloadCSV('jobs-' + filters.jobs, [['Booked', (b) => b.created_at], ['Last change', (b) => b.updated_at], ['Job', (b) => b.title], ['Worker', (b) => b.worker], ['Client', (b) => b.client], ['Price (FCFA)', (b) => b.amount], ['Stage', (b) => (JOB_STATE[b.state] || [b.state])[0]], ['Area', (b) => b.area], ['Cancelled by', (b) => b.cancelled_by]], rows);
-  const total = rows.filter((b) => b.state === 'confirmed').reduce((a, b) => a + Number(b.amount || 0), 0);
+  const exp = () => downloadCSV('jobs-' + filters.jobs, [['Booked', (b) => b.created_at], ['Last change', (b) => b.updated_at], ['Job', (b) => b.title], ['Worker', (b) => b.worker], ['Client', (b) => b.client], ['Price', (b) => b.amount], ['Currency', (b) => curOf(b.price)], ['Stage', (b) => (JOB_STATE[b.state] || [b.state])[0]], ['Area', (b) => b.area], ['Cancelled by', (b) => b.cancelled_by]], rows);
+  const sums = {}; // per currency: euros are never added to FCFA
+  rows.filter((b) => b.state === 'confirmed' && Number(b.amount)).forEach((b) => (sums[curOf(b.price)] = (sums[curOf(b.price)] || 0) + Number(b.amount)));
+  const total = Object.entries(sums).map(([c, n]) => cash(n, c)).join(' + ') || cash(0, 'XAF');
   return [
     head('Jobs', 'Workers who were booked, newest change first. Clients pay workers directly; getit takes nothing. Chats and calls are private and are not shown here.'),
     toolbar(searchForm(filters.jq, 'A job, a name or an area', 'Search jobs', (v) => ((filters.jq = v), show('jobs'))), rows.length ? exportBtn(exp) : null),
     withGap(tabs([['live', 'In progress'], ['done', 'Done'], ['cancelled', 'Cancelled'], ['all', 'All']], filters.jobs, (x) => ((filters.jobs = x), show('jobs')))),
-    filters.jobs === 'done' && rows.length ? withGap(h('p', { class: 'small muted' }, `${rows.length} job${rows.length > 1 ? 's' : ''} shown · ${total.toLocaleString()} FCFA paid to workers`)) : null,
+    filters.jobs === 'done' && rows.length ? withGap(h('p', { class: 'small muted' }, `${rows.length} job${rows.length > 1 ? 's' : ''} shown · ${total} paid to workers`)) : null,
     withGap(rows.length ? h('div', { class: 'list' }, list) : empty(filters.jobs === 'live' ? 'No job in progress right now' : 'Nothing here', filters.jq ? 'No job matches “' + filters.jq + '”.' : '')),
     rows.length === 80 ? withGap(h('p', { class: 'small faint' }, 'Showing the 80 newest. Search to narrow it down.')) : null,
   ];
@@ -1204,14 +1221,14 @@ async function person(id) {
                 ['Available', p.work_status === 'off' ? 'Paused (not shown to clients)' : p.visible === false ? 'Hidden' : 'Yes, clients can find them'],
                 ['How they work', (Array.isArray(p.area?.ways) ? p.area.ways : []).map((w) => ({ go: 'Goes to clients', come: 'Clients come to their shop', online: 'Works online' })[w] || w).join(' · ')],
                 ['Area', [p.area?.home, p.city].filter(Boolean).join(', ') + (Number(p.area?.radius) ? (Number(p.area.radius) >= 50 ? ' · all of the city' : ` · up to ${p.area.radius} km`) : '')],
-                ['Services', (Array.isArray(p.services) ? p.services : []).filter((x) => x && (x.skill || x.name) && !x.draft).slice(0, 12).map((x) => (x.skill || x.name) + (Number(x.price) ? ' ' + Number(x.price).toLocaleString() + ' FCFA' : '')).join(' · ') || 'None chosen'],
+                ['Services', (Array.isArray(p.services) ? p.services : []).filter((x) => x && (x.skill || x.name) && !x.draft).slice(0, 12).map((x) => (x.skill || x.name) + (Number(x.price) ? ' ' + cash(x.price, x.cur || 'XAF') : '')).join(' · ') || 'None chosen'],
                 ['Jobs done', d.stats ? num(d.stats.jobs_done) : null],
                 ['Rating', d.stats?.rating ? `★ ${Number(d.stats.rating).toFixed(1)} from ${d.stats.reviews} review${d.stats.reviews === 1 ? '' : 's'}` : 'No ratings yet'],
               ]),
             )
           : null,
         (d.jobs || []).length
-          ? h('div', { class: 'col' }, h('h3', {}, 'Latest jobs'), d.jobs.map((x) => h('div', { class: 'row small wrap' }, pill((JOB_STATE[x.state] || [x.state])[0], (JOB_STATE[x.state] || [])[1]), h('span', { class: 'grow clip' }, h('b', {}, x.title || 'Job'), ' · ' + (x.side === 'worker' ? 'worked for ' : 'hired ') + (x.other || 'a deleted account')), x.price ? h('span', { class: 'num' }, (Number(String(x.price).replace(/[^\d]/g, '')) || 0).toLocaleString() + ' FCFA') : null, h('span', { class: 'tiny faint' }, ago(x.updated_at)))))
+          ? h('div', { class: 'col' }, h('h3', {}, 'Latest jobs'), d.jobs.map((x) => h('div', { class: 'row small wrap' }, pill((JOB_STATE[x.state] || [x.state])[0], (JOB_STATE[x.state] || [])[1]), h('span', { class: 'grow clip' }, h('b', {}, x.title || 'Job'), ' · ' + (x.side === 'worker' ? 'worked for ' : 'hired ') + (x.other || 'a deleted account')), x.price ? h('span', { class: 'num' }, priceText(x.price)) : null, h('span', { class: 'tiny faint' }, ago(x.updated_at)))))
           : null,
         (d.reviews || []).length
           ? h('div', { class: 'col' }, h('h3', {}, 'What people said about them'), d.reviews.map((x) => h('div', { class: 'quote small' }, h('div', { class: 'row' }, h('b', {}, '★'.repeat(x.stars)), h('span', { class: 'grow muted' }, 'from ' + (x.from || 'a deleted account')), h('span', { class: 'tiny faint' }, ago(x.created_at))), x.body ? h('p', { class: 'pre' }, x.body) : null, (x.tags || []).length ? h('p', { class: 'tiny faint' }, x.tags.join(' · ')) : null)))

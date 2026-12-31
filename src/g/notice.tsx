@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { tap } from './touch';
 import { RED, ft, useG } from './theme';
 import { Big, Link, Round, T, gsheet } from './ui';
+import { tr } from '../logic/lang';
 
 type Note = { msg: string; undo?: () => void; key: number };
 let note: Note | null = null;
@@ -57,7 +58,7 @@ function PhotoHost() {
       <View style={{ flex: 1, backgroundColor: '#000000' }}>
         <Image source={{ uri: photo }} style={{ flex: 1 }} contentFit="contain" />
         <View style={{ position: 'absolute', left: 20, top: ins.top + 16 }}>
-          <Round testID="photo-close" icon="x" label="Close" onPress={close} bg="rgba(0, 0, 0, 0.5)" color="#ffffff" />
+          <Round testID="photo-close" icon="x" label={tr('Close')} onPress={close} bg="rgba(0, 0, 0, 0.5)" color="#ffffff" />
         </View>
       </View>
     </Modal>
@@ -128,9 +129,7 @@ function ToastHost() {
               u?.();
             }}
           >
-            <Text maxFontSizeMultiplier={1.3} style={ft(14, 8, RED)}>
-              Undo
-            </Text>
+            <Text maxFontSizeMultiplier={1.3} style={ft(14, 8, RED)}>{tr('Undo')}</Text>
           </Pressable>
         ) : null}
       </View>
@@ -160,7 +159,7 @@ export function confirm(o: { title: string; text?: string; ok: string; cancel?: 
           setTimeout(o.onOk, 220);
         }}
       />
-      <Link testID="confirm-cancel" title={o.cancel || 'Not now'} color="text" h={48} style={{ marginTop: 6 }} onPress={() => gsheet.close()} />
+      <Link testID="confirm-cancel" title={o.cancel || tr('Not now')} color="text" h={48} style={{ marginTop: 6 }} onPress={() => gsheet.close()} />
     </View>
   ));
 }
