@@ -63,7 +63,7 @@ export default function Find() {
       </View>
 
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-        <View accessibilityLiveRegion="polite">
+        <View accessibilityLiveRegion="polite" style={{ paddingHorizontal: 20 }}>
           <T s={24} w={8} ls={-0.5} center style={{ marginBottom: 16 }}>
             {work ? (avail ? tr('You’re available') : tr('You’re paused')) : canListen() ? tr('Tap and say what you need') : tr('Tap and type what you need')}
           </T>
