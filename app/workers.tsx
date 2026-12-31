@@ -74,7 +74,7 @@ export default function Workers() {
   const stat = (value: React.ReactNode, label: string) => (
     <View style={{ flex: 1, paddingVertical: 10, paddingHorizontal: 6, borderRadius: 16, backgroundColor: t.card2, alignItems: 'center' }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>{value}</View>
-      <T s={12} c={t.muted} style={{ marginTop: 2 }}>
+      <T s={12} c={t.muted} center style={{ marginTop: 2 }}>
         {label}
       </T>
     </View>

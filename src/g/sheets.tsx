@@ -82,7 +82,7 @@ function Opt({ label, on, onPress, testID }: { label: string; on: boolean; onPre
   return (
     <Pressable testID={testID} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => (tap(), onPress())} style={{ height: 40, paddingHorizontal: 14, borderRadius: 20, borderWidth: 1, borderColor: on ? RED : t.line, backgroundColor: on ? RED : t.card, justifyContent: 'center' }}>
       <T s={14} w={7} c={on ? '#ffffff' : t.text}>
-        {label}
+        {tr(label)}
       </T>
     </Pressable>
   );

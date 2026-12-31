@@ -8,9 +8,12 @@ adb shell pm grant cm.bolo.app android.permission.POST_NOTIFICATIONS || true
 adb shell pm grant cm.bolo.app android.permission.RECORD_AUDIO || true
 # where the phone is: its clock decides the money and the distances until someone chooses an area
 clock_in() { adb shell service call alarm 3 s16 "$1" > /dev/null 2>&1; adb shell setprop persist.sys.timezone "$1"; echo "clock: $(adb shell getprop persist.sys.timezone)"; }
+# where it is: Buea, or Lyon for the French tour (an emulator is in California otherwise, and prices would be in dollars)
+stand_in() { adb emu geo fix "$1" "$2" > /dev/null 2>&1 || true; }
 adb root > /dev/null 2>&1; sleep 3; adb wait-for-device
 adb shell cmd time_zone_detector set_auto_detection_enabled false || true
 clock_in Africa/Douala
+stand_in 9.2920 4.1560
 adb logcat -c
 adb logcat -v time ReactNativeJS:V AndroidRuntime:E '*:S' > qa-out/logcat-live.txt 2>&1 &
 LOGPID=$!
@@ -40,7 +43,7 @@ cold_start() {
 [ -n "$ONLY" ] && FLOWS="$ONLY"
 for f in $FLOWS; do
   mkdir -p qa-out/$f
-  case $f in g5-france) clock_in Europe/Paris ;; *) clock_in Africa/Douala ;; esac
+  case $f in g5-france) clock_in Europe/Paris; stand_in 4.8357 45.7640 ;; *) clock_in Africa/Douala; stand_in 9.2920 4.1560 ;; esac
   (cd qa-out/$f && maestro test -e QA_EMAIL="$QA_EMAIL" -e QA_PASSWORD="$QA_PASSWORD" \
     -e RUN="$RUN" -e TOUR_PASSWORD="Tour-$RUN-pw" -e HIRE_EMAIL="getit-tour-$RUN-h@mailinator.com" -e WORK_EMAIL="getit-tour-$RUN-w@mailinator.com" \
     -e FR_HIRE_EMAIL="getit-tour-$RUN-fh@mailinator.com" -e FR_WORK_EMAIL="getit-tour-$RUN-fw@mailinator.com" \

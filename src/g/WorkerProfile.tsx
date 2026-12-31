@@ -64,7 +64,7 @@ export function WorkerProfile({ id, service }: { id: string; service?: string })
       <T s={17} w={8}>
         {value}
       </T>
-      <T s={12} c={t.muted} style={{ marginTop: 2 }}>
+      <T s={12} c={t.muted} center style={{ marginTop: 2 }}>
         {label}
       </T>
     </View>

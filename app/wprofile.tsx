@@ -74,7 +74,7 @@ export default function WProfile() {
           </View>
         </Card>
         <Card pad={0} style={{ marginTop: 14, paddingVertical: 14, paddingHorizontal: 16 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 8 }}>
             <T s={15} w={8}>{tr('Profile {pct}% done', { pct })}</T>
             <T s={13} c="muted">{tr('Clients trust full profiles')}</T>
           </View>
