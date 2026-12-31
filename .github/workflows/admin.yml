@@ -7,7 +7,7 @@ name: Admin panel
 on:
   push:
     branches: [main]
-    paths: ['admin/**', 'scripts/admin-smoke.mjs', '.github/workflows/admin.yml']
+    paths: ['admin/**', 'legal/**', 'scripts/admin-smoke.mjs', 'scripts/build-legal.mjs', '.github/workflows/admin.yml']
   workflow_dispatch:
 
 permissions:
@@ -70,11 +70,14 @@ jobs:
           touch site/.nojekyll
           printf 'User-agent: *\nDisallow: /\n' > site/robots.txt
           cp site/index.html site/404.html
+          # terms, privacy policy, account deletion: only once legal/details.json says they are ready
+          if [ "$(jq -r .ready legal/details.json)" = true ]; then node scripts/build-legal.mjs site/legal; else echo "The legal pages are still drafts: not published."; fi
       - name: Check the built site
         run: |
           set -euo pipefail
           node --check site/app.js
           node --check site/config.js
+          [ ! -e site/legal ] || node --check site/legal/delete.js
           node --input-type=module -e "const m = await import('$GITHUB_WORKSPACE/site/lib/supabase.js'); if (typeof m.createClient !== 'function') { console.error('the database library did not build'); process.exit(1); }"
           # nothing that must stay private may be in the published files
           if grep -rIlE 'sb_secret_|service_role|xkeysib-|BEGIN PRIVATE KEY' site --exclude=supabase.js; then echo "::error::a private key is in the site"; exit 1; fi

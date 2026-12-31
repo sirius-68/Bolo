@@ -478,6 +478,22 @@ export function startSync() {
 }
 
 /* ---------------------------------------------------------------- your data (Settings) */
+/** Everything getit keeps about you, as a file to save or send. Returns what went wrong, or null. */
+export async function copyMyData(): Promise<string | null> {
+  try {
+    const { data, error } = await supabase.rpc('export_my_data');
+    if (error || !data) return friendly(error || 'nothing came back');
+    const f = new File(Paths.cache, 'getit-my-data.json');
+    if (f.exists) f.delete();
+    f.create();
+    f.write(JSON.stringify(data, null, 2));
+    // the phone's own sheet: save it, print it, or send it on
+    await require('expo-sharing').shareAsync(f.uri, { mimeType: 'application/json', dialogTitle: tr('A copy of my data') });
+    return null;
+  } catch (e) {
+    return friendly(e);
+  }
+}
 export async function deleteAccount(): Promise<string | null> {
   try {
     const { error } = await supabase.functions.invoke('delete-account', { method: 'POST' });

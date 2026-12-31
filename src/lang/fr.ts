@@ -1198,6 +1198,11 @@ export const FR: Record<string, string> = {
   'New posts and comments are paused for a moment by getit. Please try again later.': 'getit a suspendu les nouvelles demandes un moment. Réessayez plus tard.',
   'This account isn’t available': 'Ce compte n’est pas disponible',
   'Network request failed': 'Pas de connexion Internet. Vérifiez vos données ou le Wi‑Fi et réessayez.',
+  'Get a copy of my data': 'Obtenir une copie de mes données',
+  'Getting it ready…': 'Préparation…',
+  'A copy of my data': 'Une copie de mes données',
+  'Terms of use': 'Conditions d’utilisation',
+  'Privacy': 'Confidentialité',
 
   // ---------------- services
   'Leak repair': 'Réparation de fuite',

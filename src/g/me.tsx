@@ -11,6 +11,7 @@ import { openWhatsNew } from '../logic/whatsnew';
 import { areaLabel, forgetStarted, hasArea, setMode, working } from './data';
 import { confirm } from './notice';
 import { openAccount, openArea, openHelp, openNotifs, openSaved } from './sheets';
+import { legalReady, openLegal } from '../logic/legal';
 import { openSignIn } from './signin';
 import { getLook, setLook, useG } from './theme';
 import { Switch } from './parts';
@@ -105,7 +106,9 @@ function MeSheet() {
           </View>
         </View>
         <MenuRow testID="me-new" label={tr('What’s new')} onPress={then(() => openWhatsNew())} />
-        <MenuRow testID="me-help" label={tr('Help and feedback')} last={!signed} onPress={then(() => openHelp())} />
+        <MenuRow testID="me-help" label={tr('Help and feedback')} last={!signed && !legalReady} onPress={then(() => openHelp())} />
+        {legalReady ? <MenuRow testID="me-terms" label={tr('Terms of use')} last={false} onPress={then(() => openLegal('terms'))} /> : null}
+        {legalReady ? <MenuRow testID="me-privacy" label={tr('Privacy')} last={!signed} onPress={then(() => openLegal('privacy'))} /> : null}
         {signed ? (
           <MenuRow
             testID="me-signout"

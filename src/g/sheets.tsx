@@ -1005,6 +1005,14 @@ function AccountSheet() {
     Keyboard.dismiss();
     gsheet.close();
   };
+  const [copying, setCopying] = useState(false);
+  const copy = async () => {
+    if (copying) return;
+    setCopying(true);
+    const e = await require('../logic/remote').copyMyData();
+    setCopying(false);
+    if (e) toast(e);
+  };
   const remove = () =>
     then(() =>
       confirm({
@@ -1040,6 +1048,7 @@ function AccountSheet() {
         </>
       ) : null}
       <Big testID="account-save" title={tr('Save')} loading={busy} quiet={name.trim().length < 2} onPress={save} style={{ marginTop: 18 }} />
+      <Ghost testID="account-copy" title={copying ? tr('Getting it ready…') : tr('Get a copy of my data')} style={{ marginTop: 10 }} onPress={copy} />
       <Link testID="account-delete" title={tr('Delete my account')} color="danger" h={48} style={{ marginTop: 6 }} onPress={remove} />
     </View>
   );

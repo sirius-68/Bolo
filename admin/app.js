@@ -194,6 +194,12 @@ async function signed(paths, seconds = 300) {
   if (error) throw new Error(error.message);
   return (data || []).map((x) => x.signedUrl).filter(Boolean);
 }
+/** ID photos are personal: they go as soon as the check is decided. True when they are gone. */
+async function dropDocs(paths) {
+  if (!paths?.length) return true;
+  const { error } = await sb.storage.from('verifications').remove(paths).catch((error) => ({ error }));
+  return !error;
+}
 const store = {
   get: (k, d) => {
     try {
@@ -766,8 +772,11 @@ PAGES.ids = async () => {
   const list = h('div', { class: 'list' });
   for (const v of rows) {
     const docs = h('div', { class: 'docs' }, h('span', { class: 'faint small' }, 'Loading documents…'));
+    // checks decided before photos were deleted by themselves: one button to do it now
+    const drop = h('button', { class: 'btn', hidden: true, onclick: () => decide({ title: `Delete ${v.name}’s ID photos?`, text: 'The check stays as it was decided. Only the photos go.', ok: 'Delete the photos', danger: true, run: async () => (toast((await dropDocs(v.files)) ? 'Photos deleted' : 'They could not be deleted. Try again.'), show('ids')) }) }, 'Delete the photos');
+    const left = (n) => (drop.hidden = !(n && v.status !== 'pending' && canModerate()));
     signed(v.files)
-      .then((urls) => docs.replaceChildren(...(urls.length ? urls.map((u, i) => h('a', { href: u, target: '_blank', rel: 'noopener noreferrer', title: 'Open full size' }, h('img', { src: u, alt: `Document ${i + 1} from ${v.name}` }))) : [h('span', { class: 'faint small' }, 'No documents attached')])))
+      .then((urls) => (left(urls.length), docs.replaceChildren(...(urls.length ? urls.map((u, i) => h('a', { href: u, target: '_blank', rel: 'noopener noreferrer', title: 'Open full size' }, h('img', { src: u, alt: `Document ${i + 1} from ${v.name}` }))) : [h('span', { class: 'faint small' }, v.status === 'pending' ? 'No documents attached' : 'Photos deleted after the check')]))))
       .catch((e) => docs.replaceChildren(h('span', { class: 'err' }, e.message)));
     const item = h(
       'div',
@@ -779,11 +788,11 @@ PAGES.ids = async () => {
         ? h(
             'div',
             { class: 'row wrap' },
-            h('button', { class: 'btn y', onclick: () => decide({ title: `Approve ${v.name}?`, text: 'They get the verified badge and a notification.', ok: 'Approve', run: async () => (await rpc('admin_review_verification', { p_id: v.id, p_approve: true, p_note: null }), toast('Approved'), show('ids')) }) }, icon('check', 16), 'Approve'),
-            h('button', { class: 'btn danger', onclick: () => decide({ title: `Reject ${v.name}’s documents?`, text: 'They are told why and can send new ones.', note: 'Reason, for example: the photo is blurred', required: true, danger: true, ok: 'Reject', run: async (n) => (await rpc('admin_review_verification', { p_id: v.id, p_approve: false, p_note: n }), toast('Rejected'), show('ids')) }) }, 'Reject'),
+            h('button', { class: 'btn y', onclick: () => decide({ title: `Approve ${v.name}?`, text: 'They get the verified badge and a notification. Their ID photos are then deleted.', ok: 'Approve', run: async () => (await rpc('admin_review_verification', { p_id: v.id, p_approve: true, p_note: null }), toast((await dropDocs(v.files)) ? 'Approved, photos deleted' : 'Approved. The photos are still there: delete them under Approved'), show('ids')) }) }, icon('check', 16), 'Approve'),
+            h('button', { class: 'btn danger', onclick: () => decide({ title: `Reject ${v.name}’s documents?`, text: 'They are told why and can send new ones. These photos are then deleted.', note: 'Reason, for example: the photo is blurred', required: true, danger: true, ok: 'Reject', run: async (n) => (await rpc('admin_review_verification', { p_id: v.id, p_approve: false, p_note: n }), toast((await dropDocs(v.files)) ? 'Rejected, photos deleted' : 'Rejected. The photos are still there: delete them under Rejected'), show('ids')) }) }, 'Reject'),
             h('button', { class: 'btn', onclick: () => person(v.user_id) }, 'See account'),
           )
-        : h('div', { class: 'row wrap' }, h('button', { class: 'btn', onclick: () => person(v.user_id) }, 'See account')),
+        : h('div', { class: 'row wrap' }, h('button', { class: 'btn', onclick: () => person(v.user_id) }, 'See account'), drop),
     );
     list.append(item);
   }

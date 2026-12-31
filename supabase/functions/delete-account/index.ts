@@ -2,7 +2,8 @@
 // 1. checks who is calling (their own session token)
 // 2. hides the profile and writes the audit log (request_account_deletion, as the user)
 // 3. removes their files from storage
-// 4. deletes the auth user; every table row that belongs to them goes with it (on delete cascade)
+// 4. removes the messages they sent and the photos and files they put in chats
+// 5. deletes the auth user; every table row that belongs to them goes with it (on delete cascade)
 // The service key never leaves the server: Supabase injects it into this function.
 // Phase 4 (money) adds: refuse while the wallet has a balance or a job is held in escrow.
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
@@ -51,6 +52,16 @@ Deno.serve(async (req) => {
       if (rmErr) break;
     }
   }
+
+  // what they sent in chats: the database knows which files are theirs
+  for (let round = 0; round < 20; round++) {
+    const { data: names, error } = await admin.rpc('account_chat_files', { p_user: target });
+    if (error || !names?.length) break;
+    const { error: rmErr } = await admin.storage.from('chat').remove(names as string[]);
+    if (rmErr) break;
+  }
+  const { error: eraseErr } = await admin.rpc('account_erase', { p_user: target });
+  if (eraseErr) return json({ error: 'Could not delete the account. Try again later.' }, 500);
 
   const { error: delErr } = await admin.auth.admin.deleteUser(target);
   if (delErr) return json({ error: 'Could not delete the account. Try again later.' }, 500);

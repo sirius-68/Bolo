@@ -30,13 +30,17 @@ export const TRADES_FR: Record<string, [string, string, string]> = {
   Engineer: ['un ingénieur', 'Ingénieur', 'ingénieurs'],
   Coach: ['un coach', 'Coach', 'coachs'],
 };
-const keyOf = (t: string) => Object.keys(TRADES_FR).find((k) => k.toLowerCase() === t.trim().toLowerCase());
+/** The trades whose word isn't their name: what the server calls one of them, and several. */
+const ODD: Record<string, string> = {
+  'delivery person': 'Delivery', 'delivery people': 'Delivery', 'sales person': 'Sales', 'sales people': 'Sales', 'admin assistant': 'Admin', 'admin assistants': 'Admin',
+  'security guard': 'Security', 'security guards': 'Security', 'event planner': 'Events', 'event planners': 'Events', nannies: 'Nanny', coaches: 'Coach',
+};
+const keyOf = (t: string) => ODD[t.trim().toLowerCase()] || Object.keys(TRADES_FR).find((k) => k.toLowerCase() === t.trim().toLowerCase());
 const a = (t: string) => { const k = keyOf(t); return k ? TRADES_FR[k][0] : `un pro (${t.trim()})`; };
-const ODD: Record<string, string> = { 'delivery people': 'Delivery', 'sales people': 'Sales', 'admin assistants': 'Admin', 'security guards': 'Security', 'event planners': 'Events', nannies: 'Nanny', coaches: 'Coach' };
 /** "plumbers" (or the "securitys" older steps say) → "plombiers"; one → "plombier". */
 const some = (t: string, one = false) => {
   const s = t.trim();
-  const k = ODD[s] || keyOf(s) || keyOf(s.replace(/s$/, ''));
+  const k = keyOf(s) || keyOf(s.replace(/s$/, ''));
   return k ? (one ? TRADES_FR[k][1].toLowerCase() : TRADES_FR[k][2]) : 'pros';
 };
 
