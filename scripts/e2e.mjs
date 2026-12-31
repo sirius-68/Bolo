@@ -62,8 +62,9 @@ for (const u of [A, B]) {
   if (!u.id) ready = false;
 }
 
+let cid; // the chat of the two
 if (ready) {
-  let postId, appId, bookingId, cid, callId;
+  let postId, appId, bookingId, callId;
 
   await step('profile is created at sign-up and can be edited', async () => {
     const p = must(await A.sb.from('profiles').select('*').eq('id', A.id).maybeSingle());
