@@ -9,7 +9,8 @@ insert into auth.users (id, email, raw_user_meta_data) values
   ('c0000000-0000-0000-0000-0000000000c9', 'team@test.getit', '{"name": "Team T"}');
 insert into public.admin_users (user_id, role) values ('c0000000-0000-0000-0000-0000000000c9', 'owner');
 
--- ---- ID photos
+-- ---- ID photos (the real storage refuses deletes that don't come from its own API; here we stand in for it)
+select set_config('storage.allow_delete_query', 'true', true) \gset
 insert into storage.objects (bucket_id, name) values
   ('verifications', 'c0000000-0000-0000-0000-0000000000c1/card.jpg'), ('verifications', 'c0000000-0000-0000-0000-0000000000c2/card.jpg');
 insert into public.verifications (user_id, kind, files, status) values
