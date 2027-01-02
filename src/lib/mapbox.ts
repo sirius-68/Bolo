@@ -7,7 +7,9 @@ try {
   M = require('@rnmapbox/maps').default;
   M?.setAccessToken?.(MAPBOX_TOKEN);
   M?.setTelemetryEnabled?.(false);
-} catch {
+} catch (e: any) {
+  // the trip then shows without a map: said in the log, so a build that lost its map doesn't go unnoticed
+  console.warn('getit: no map in this build', String(e?.message || e).slice(0, 160));
   M = null;
 }
 export const Mapbox = M;

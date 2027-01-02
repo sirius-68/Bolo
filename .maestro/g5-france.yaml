@@ -384,6 +384,12 @@ name: getit in French, in France, in euros (a plumber joins in Lyon, a client ha
     timeout: 30000
 - waitForAnimationToEnd
 - takeScreenshot: f51-on-the-way
+# (a moment later the first position is in, and the map has drawn itself)
+- extendedWaitUntil:
+    notVisible: "Anne peut vous suivre.*"
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: f51b-on-the-way-map
 - tapOn:
     id: "tk-arrive"
 - extendedWaitUntil:

@@ -110,7 +110,8 @@ export async function understand(text: string): Promise<Understood> {
   const title = titleOf(said);
   const trade = tradeFor(said);
   if (trade) return { trade, title, service: serviceFor(trade, said), ...hints };
-  if (said.length < 3) return { trade: null, title, ...hints };
+  // two jobs for two kinds of worker: the person says which one first (the AI would pick one and drop the other)
+  if (said.length < 3 || jobsIn(said).length) return { trade: null, title, ...hints };
   try {
     const ask = supabase.functions.invoke('understand', { body: { text: said.slice(0, 200) } });
     const r: any = await Promise.race([ask, new Promise((res) => setTimeout(() => res(null), 7000))]);
