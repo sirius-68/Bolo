@@ -16,7 +16,7 @@ const cors = {
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 
 import { SERVICE_LIST } from '../_shared/services.ts';
-import { match } from '../_shared/match.ts';
+import { jobsIn, match } from '../_shared/match.ts';
 import { CUR, known, say, signOf } from '../_shared/money.ts';
 
 /** The skills people can be matched to. */
@@ -231,6 +231,8 @@ Deno.serve(async (req) => {
   // what the words say by themselves: apps from before this had shorter lists and ask for more than they need to
   const own = match(said);
   if (!body?.fit && !body?.why && own.trade) return json({ trade: own.trade, service: own.service, title: said.slice(0, 60), when: null, budget: null, by: 'words' });
+  // two jobs for two kinds of worker: a model would pick one and drop the other, so the person says which first
+  if (!body?.fit && !body?.why && jobsIn(said).length) return json({ trade: null, service: null, title: said.slice(0, 60), when: null, budget: null, by: 'words' });
 
   // (a key pasted with quotes or a "Bearer " in front still works)
   const key = (Deno.env.get('AI_API_KEY') || '').trim().replace(/^Bearer\s+/i, '').replace(/^["']+|["']+$/g, '');
