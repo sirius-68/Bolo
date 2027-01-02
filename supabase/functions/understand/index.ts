@@ -74,8 +74,8 @@ const DEFAULT_MODEL: Record<Provider, string> = {
   huggingface: 'meta-llama/Llama-3.3-70B-Instruct',
   vsegpt: 'openai/gpt-4o-mini',
   aitunnel: 'gpt-4o-mini',
-  // BazaarLink (bazaarlink.ai): one key for many models, named "maker/model"
-  bazaarlink: 'openai/gpt-4o-mini',
+  // BazaarLink (bazaarlink.ai): one key for many models
+  bazaarlink: 'claude-haiku-5.5',
   custom: 'gpt-4o-mini',
 };
 /** Services that speak the same "chat completions" language as OpenAI. */
@@ -152,15 +152,17 @@ async function ask(provider: Provider, key: string, model: string, system: strin
   }
   const base = (provider === 'custom' ? String(Deno.env.get('AI_BASE_URL')) : BASE[provider]!).replace(/\/+$/, '');
   const headers = { authorization: `Bearer ${key}`, 'content-type': 'application/json' };
-  // (room to think: some models write their reasoning first, and with too little room nothing is left for the answer)
+  // Some models write out their reasoning first: with too little room, nothing is left for the answer. These are short
+  // questions, so the services that can switch it off are asked to (an answer in one second instead of ten).
   const room = Math.max(max, 700);
+  const quick = provider === 'bazaarlink' || provider === 'openrouter' ? { reasoning: { enabled: false } } : {};
   let used = model;
   const call = (m: string) => {
     used = m;
     return fetch(`${base}/chat/completions`, {
       method: 'POST',
       headers,
-      body: JSON.stringify({ model: m, ...(provider === 'openai' ? { max_completion_tokens: room } : { max_tokens: room, temperature: 0 }), messages: [{ role: 'system', content: system }, { role: 'user', content: user }] }),
+      body: JSON.stringify({ model: m, ...(provider === 'openai' ? { max_completion_tokens: room } : { max_tokens: room, temperature: 0 }), ...quick, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] }),
     });
   };
   let r = await call(model);
