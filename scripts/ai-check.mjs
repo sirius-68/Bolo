@@ -4,7 +4,7 @@
 //   node scripts/ai-check.mjs https://<project>.supabase.co
 const ASK = [
   ['the kitchen bench needs resurfacing', ['Builder']],
-  ['our cold room stopped cooling the meat', ['Electrician']],
+  ['mi lavadora no funciona', ['Electrician', 'Plumber']],
   ['mes sols en marbre ont perdu leur éclat', ['Cleaner', 'Builder']],
   ['faire briller l’argenterie de ma grand-tante', ['Cleaner']],
   ['my child refuses to eat when I am at work, I need somebody with him', ['Nanny']],
