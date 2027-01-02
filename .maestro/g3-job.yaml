@@ -1,5 +1,5 @@
 appId: cm.bolo.app
-name: getit, one job from request to rating (the worker sends a price, the client books, the job is done and rated)
+name: getit, one job from request to rating (a price, a booking, a cancellation, a new price, the job done online and rated)
 ---
 # ---- the worker sees the request and sends a price
 - launchApp:
@@ -102,7 +102,107 @@ name: getit, one job from request to rating (the worker sends a price, the clien
 - takeScreenshot: j11-cancel-sheet
 - tapOn:
     id: "cancel-keep"
-# ---- the worker does the job
+# ---- the client cancels but still needs someone: the request is there again, in Jobs too
+- tapOn:
+    id: "tk-cancel"
+- waitForAnimationToEnd
+- tapOn:
+    id: "cancel-I don’t need it any more"
+- assertVisible: "Your request closes too.*"
+- tapOn:
+    id: "cancel-It’s taking too long"
+- assertVisible: "Your request opens again.*"
+- takeScreenshot: j11b-cancel-reason
+- tapOn:
+    id: "cancel-ok"
+- extendedWaitUntil:
+    visible: ".*Your request is open again.*"
+    timeout: 20000
+- takeScreenshot: j11c-cancelled
+- tapOn:
+    id: "cancelled-home"
+- tapOn:
+    id: "tab-jobs"
+- extendedWaitUntil:
+    visible: "Leaking sink ${RUN.slice(-4)}"
+    timeout: 15000
+- takeScreenshot: j11d-request-open-again
+# ---- the same worker sees it is free again and sends a new price
+- launchApp:
+    clearState: true
+- runFlow: dismiss.yaml
+- extendedWaitUntil:
+    visible:
+      id: "intro-continue"
+    timeout: 40000
+- openLink: "getit://qa?email=${WORK_EMAIL}&password=${TOUR_PASSWORD}&name=Tour%20Wanda"
+- runFlow: home.yaml
+- waitForAnimationToEnd
+- runFlow: dismiss.yaml
+- extendedWaitUntil:
+    visible: "Leaking sink ${RUN.slice(-4)}"
+    timeout: 30000
+- tapOn: "Leaking sink ${RUN.slice(-4)}"
+- extendedWaitUntil:
+    visible:
+      id: "wreq-price"
+    timeout: 15000
+- tapOn:
+    id: "wreq-price"
+- extendedWaitUntil:
+    visible:
+      id: "offer-send"
+    timeout: 10000
+- tapOn:
+    id: "offer-price"
+- inputText: "5500"
+- hideKeyboard
+- tapOn:
+    id: "offer-send"
+- extendedWaitUntil:
+    visible:
+      id: "wsent-back"
+    timeout: 20000
+- takeScreenshot: j11e-new-price
+# ---- and is booked again
+- launchApp:
+    clearState: true
+- runFlow: dismiss.yaml
+- extendedWaitUntil:
+    visible:
+      id: "intro-continue"
+    timeout: 40000
+- openLink: "getit://qa?email=${HIRE_EMAIL}&password=${TOUR_PASSWORD}&name=Tour%20Hira"
+- runFlow: home.yaml
+- waitForAnimationToEnd
+- runFlow: dismiss.yaml
+- tapOn:
+    id: "tab-jobs"
+- extendedWaitUntil:
+    visible: "Leaking sink ${RUN.slice(-4)}"
+    timeout: 30000
+- tapOn: "Leaking sink ${RUN.slice(-4)}"
+- extendedWaitUntil:
+    visible: "See the offer"
+    timeout: 30000
+- tapOn: "See the offer"
+- extendedWaitUntil:
+    visible:
+      id: "offer-accept-0"
+    timeout: 15000
+- tapOn:
+    id: "offer-accept-0"
+- extendedWaitUntil:
+    visible:
+      id: "book-ok"
+    timeout: 10000
+- tapOn:
+    id: "book-ok"
+- extendedWaitUntil:
+    visible:
+      id: "tk-back"
+    timeout: 30000
+# ---- the worker does the job. It is online: there is nowhere to leave for, and nobody is asked where they are
 - launchApp:
     clearState: true
 - runFlow: dismiss.yaml
@@ -127,20 +227,13 @@ name: getit, one job from request to rating (the worker sends a price, the clien
 - tapOn: "Leaking sink ${RUN.slice(-4)}"
 - extendedWaitUntil:
     visible:
-      id: "tk-start"
+      id: "tk-begin"
     timeout: 15000
+- assertNotVisible: "On the way"
 - takeScreenshot: j14-worker-booked
 - tapOn:
-    id: "tk-start"
-- waitForAnimationToEnd
-- runFlow: allow.yaml
-- extendedWaitUntil:
-    visible:
-      id: "tk-arrive"
-    timeout: 20000
-- takeScreenshot: j15-worker-on-the-way
-- tapOn:
-    id: "tk-arrive"
+    id: "tk-begin"
+- assertNotVisible: "While using the app"
 - extendedWaitUntil:
     visible:
       id: "tk-done"

@@ -1,6 +1,8 @@
 // understand: turns what someone said or typed ("my tap dey leak", "j'ai une fuite sous l'évier") into the kind
-// of worker they need and a short title for the request. The app tries its own word list first and only asks
-// here when that finds nothing, so most searches never reach an AI model.
+// of worker they need and a short title for the request. The app weighs the words itself (_shared/match.ts) and only
+// asks here when they don't clearly say one skill, so most searches never reach an AI model.
+// An answer that can't be read is a failure, and is said to be one: it used to come back as "no skill fits", so
+// nobody could see that the model wasn't answering at all.
 // The AI key stays here (function secret AI_API_KEY, set by the deploy workflow); the app never sees it.
 // Which service the key belongs to is read from the key itself. Optional secrets: AI_MODEL picks the model,
 // AI_BASE_URL points at any other service that speaks OpenAI's chat format.
@@ -14,10 +16,11 @@ const cors = {
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 
 import { SERVICE_LIST } from '../_shared/services.ts';
+import { match } from '../_shared/match.ts';
 import { CUR, known, say, signOf } from '../_shared/money.ts';
 
-/** The trades people can be matched to (the app's categories). */
-const TRADES = ['Delivery', 'Plumber', 'Electrician', 'Cleaner', 'Mechanic', 'Developer', 'Designer', 'Teacher', 'Driver', 'Accountant', 'Sales', 'Admin', 'Cook', 'Nurse', 'Builder', 'Hairdresser', 'Tailor', 'Security', 'Writer', 'Events', 'Nanny', 'Farmer', 'Engineer', 'Coach'];
+/** The skills people can be matched to. */
+const TRADES = Object.keys(SERVICE_LIST);
 
 type Provider = 'anthropic' | 'openai' | 'openrouter' | 'google' | 'groq' | 'xai' | 'deepseek' | 'cerebras' | 'nvidia' | 'fireworks' | 'perplexity' | 'together' | 'huggingface' | 'vsegpt' | 'aitunnel' | 'bazaarlink' | 'custom';
 /** Which service a key belongs to, read from its shape. A key is only ever sent to the service it belongs to:
@@ -124,7 +127,9 @@ const whySystem = (fr: boolean, cur: string) => `You explain, to a person hiring
 Write one or two short plain sentences (at most 220 characters in all), in simple ${fr ? 'French, addressing the person as “vous”, that' : 'English'} a person reading on a phone understands at once. Say the name, the price, when they can come, and the one or two facts that make this offer better than the others (within the budget, sooner, better rated for this kind of job, cheaper). When "over_budget" or "late" is true, say that plainly.
 Use only the facts given: never invent a number, a rating, a distance or a promise. Prices are in ${cur} (${signOf(cur)}): write them as in “${say(CUR[cur][2] * 11, cur, fr)}”. You do not know whether the worker is a man or a woman: never write ${fr ? 'il, elle or lui, and avoid words that would show it; use the first name' : 'he, she, his or her; use the first name or “they”'}. A rating is for the service named, or for all their services together: say which. Do not greet, do not use quotes, markdown or emoji. Answer with the sentences only.`;
 
-async function ask(provider: Provider, key: string, model: string, system: string, user: string, max = 160): Promise<string> {
+/** What a model said, and which one it was (shown by the check after a deploy). */
+type Said = { text: string; model: string };
+async function ask(provider: Provider, key: string, model: string, system: string, user: string, max = 160): Promise<Said> {
   if (provider === 'anthropic') {
     const r = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
@@ -133,7 +138,7 @@ async function ask(provider: Provider, key: string, model: string, system: strin
     });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Why(r.status, short(j?.error?.type));
-    return String(j?.content?.[0]?.text || '');
+    return { text: String(j?.content?.[0]?.text || ''), model };
   }
   if (provider === 'google') {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
@@ -143,16 +148,21 @@ async function ask(provider: Provider, key: string, model: string, system: strin
     });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Why(r.status, short(j?.error?.status));
-    return String(j?.candidates?.[0]?.content?.parts?.[0]?.text || '');
+    return { text: String(j?.candidates?.[0]?.content?.parts?.[0]?.text || ''), model };
   }
   const base = (provider === 'custom' ? String(Deno.env.get('AI_BASE_URL')) : BASE[provider]!).replace(/\/+$/, '');
   const headers = { authorization: `Bearer ${key}`, 'content-type': 'application/json' };
-  const call = (m: string) =>
-    fetch(`${base}/chat/completions`, {
+  // (room to think: some models write their reasoning first, and with too little room nothing is left for the answer)
+  const room = Math.max(max, 700);
+  let used = model;
+  const call = (m: string) => {
+    used = m;
+    return fetch(`${base}/chat/completions`, {
       method: 'POST',
       headers,
-      body: JSON.stringify({ model: m, ...(provider === 'openai' ? { max_completion_tokens: 400 } : { max_tokens: max, temperature: 0 }), messages: [{ role: 'system', content: system }, { role: 'user', content: user }] }),
+      body: JSON.stringify({ model: m, ...(provider === 'openai' ? { max_completion_tokens: room } : { max_tokens: room, temperature: 0 }), messages: [{ role: 'system', content: system }, { role: 'user', content: user }] }),
     });
+  };
   let r = await call(model);
   let j = await r.json().catch(() => ({}));
   const code = () => short(j?.error?.code || j?.error?.type || j?.error?.status);
@@ -172,7 +182,16 @@ async function ask(provider: Provider, key: string, model: string, system: strin
     j = await r.json().catch(() => ({}));
   }
   if (!r.ok) throw new Why(r.status, code());
-  return String(j?.choices?.[0]?.message?.content || '');
+  const text = contentOf(j);
+  // (a route like "auto" says which model it took)
+  if (text) return { text, model: String(j?.model || used) };
+  // it answered with nothing: say what it did instead, so the log and the deploy check can tell
+  throw new Why(200, `empty_${short(j?.choices?.[0]?.finish_reason || 'answer')}_${short(j?.model || used)}`);
+}
+/** The text of an answer: one string, or (some services) a list of parts. */
+function contentOf(j: any): string {
+  const c = j?.choices?.[0]?.message?.content;
+  return (Array.isArray(c) ? c.map((x: any) => x?.text || '').join('') : String(c || '')).trim();
 }
 
 const objOf = (raw: string): any => {
@@ -184,10 +203,13 @@ const objOf = (raw: string): any => {
   }
 };
 const clean = (v: unknown, n: number) => String(v ?? '').replace(/[\r\n"<>{}`]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
-/** The model's answer, checked: the trade must be one of ours, the service one of that trade's, the title short plain text. */
-function parse(raw: string, said: string): { trade: string | null; service: string | null; title: string; when: string | null; budget: number | null } {
+/** The model's answer, checked: the trade must be one of ours, the service one of that trade's, the title short plain text.
+    Nothing to read, or a trade that isn't ours, is not an answer (null). */
+function parse(raw: string, said: string): { trade: string | null; service: string | null; title: string; when: string | null; budget: number | null } | null {
   const o = objOf(raw);
+  if (!o || typeof o !== 'object' || !('trade' in o)) return null;
   const t = typeof o?.trade === 'string' ? TRADES.find((x) => x.toLowerCase() === o.trade.trim().toLowerCase()) : undefined;
+  if (!t && o.trade !== null && !/^(null|none|)$/i.test(String(o.trade).trim())) return null;
   const sv = t && typeof o?.service === 'string' ? (SERVICE_LIST[t] || []).map((x) => x[0]).find((x) => x.toLowerCase() === o.service.trim().toLowerCase()) : undefined;
   let title = typeof o?.title === 'string' ? clean(o.title, 60) : '';
   if (!title) title = said.slice(0, 60);
@@ -199,6 +221,15 @@ function parse(raw: string, said: string): { trade: string | null; service: stri
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (req.method !== 'POST') return json({ error: 'Use POST' }, 405);
+  let body: any = {};
+  try {
+    body = await req.json();
+  } catch { /* empty body */ }
+  const said = String(body?.text || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+  // what the words say by themselves: apps from before this had shorter lists and ask for more than they need to
+  const own = match(said);
+  if (!body?.fit && !body?.why && own.trade) return json({ trade: own.trade, service: own.service, title: said.slice(0, 60), when: null, budget: null, by: 'words' });
+
   // (a key pasted with quotes or a "Bearer " in front still works)
   const key = (Deno.env.get('AI_API_KEY') || '').trim().replace(/^Bearer\s+/i, '').replace(/^["']+|["']+$/g, '');
   if (!key) return json({ error: 'not_set_up' }, 503);
@@ -206,15 +237,10 @@ Deno.serve(async (req) => {
   if (!provider) return json({ error: 'unknown_key', shape: shapeOf(key) }, 503);
   const model = (Deno.env.get('AI_MODEL') || '').trim() || DEFAULT_MODEL[provider];
 
-  let body: any = {};
-  try {
-    body = await req.json();
-  } catch { /* empty body */ }
   // three questions this function answers: what someone needs (text), whether a service belongs to a skill (fit),
   // and why an offer was picked (why)
   const fit = body?.fit && typeof body.fit === 'object' ? { trade: TRADES.find((x) => x === body.fit.trade) || '', service: clean(body.fit.service, 60) } : null;
   const why = body?.why && typeof body.why === 'object' ? body.why : null;
-  const said = String(body?.text || '').replace(/\s+/g, ' ').trim().slice(0, 200);
   if (fit && (!fit.trade || fit.service.length < 3)) return json({ error: 'Say the skill and the service' }, 400);
   if (!fit && !why && said.length < 2) return json({ error: 'Say or type what you need' }, 400);
 
@@ -234,7 +260,7 @@ Deno.serve(async (req) => {
 
   try {
     if (fit) {
-      const o = objOf(await ask(provider, key, model, FIT_SYSTEM, `Skill: ${fit.trade}\nService: """${fit.service}"""`, 60));
+      const o = objOf((await ask(provider, key, model, FIT_SYSTEM, `Skill: ${fit.trade}\nService: """${fit.service}"""`, 60)).text);
       if (typeof o?.ok !== 'boolean') return json({ error: 'unavailable', by: provider, why: 'no_answer' }, 502);
       const other = typeof o.other === 'string' ? TRADES.find((x) => x.toLowerCase() === o.other.trim().toLowerCase()) : undefined;
       return json({ ok: o.ok, other: !o.ok && other && other !== fit.trade ? other : null, by: provider });
@@ -246,14 +272,21 @@ Deno.serve(async (req) => {
       const facts = { need: clean(why.need, 60), service: clean(why.service, 60) || null, budget: Math.round(Number(why.budget)) || null, wanted: clean(why.want, 12),
         picked: person(why.pick), over_budget: !!why.over, late: !!why.late, other_offers: (Array.isArray(why.others) ? why.others : []).slice(0, 4).map(person) };
       if (!facts.picked.name || !facts.picked.price) return json({ error: 'Nothing to explain' }, 400);
-      const text = clean(await ask(provider, key, model, whySystem(why.lang === 'fr', known(String(why.cur || ''))), JSON.stringify(facts), 160), 260).replace(/^[\s"'“”]+|[\s"'“”]+$/g, '');
+      const text = clean((await ask(provider, key, model, whySystem(why.lang === 'fr', known(String(why.cur || ''))), JSON.stringify(facts), 160)).text, 260).replace(/^[\s"'“”]+|[\s"'“”]+$/g, '');
       // an answer that doesn't name the worker or drifts into something else is dropped (the app has its own sentence)
       if (text.length < 20 || !text.toLowerCase().includes(facts.picked.name.split(' ')[0].toLowerCase())) return json({ error: 'unavailable', by: provider, why: 'no_answer' }, 502);
       return json({ why: text, by: provider });
     }
-    const raw = await ask(provider, key, model, SYSTEM, `The person said: """${said}"""`);
-    const out = parse(raw, said);
-    return json({ ...out, by: provider });
+    const q = `The person said: """${said}"""${own.likely.length ? `\nA word list thinks it could be: ${own.likely.join(', ')}. It may be wrong.` : ''}`;
+    // an answer that can't be read gets one more try
+    let a = await ask(provider, key, model, SYSTEM, q);
+    let out = parse(a.text, said);
+    if (!out) {
+      a = await ask(provider, key, model, SYSTEM, q + '\nAnswer with the JSON object only.');
+      out = parse(a.text, said);
+    }
+    if (!out) throw new Why(200, 'unreadable_' + short(a.model));
+    return json({ ...out, by: provider, model: a.model });
   } catch (e) {
     // never the key, never the person's words: only which service and what kind of failure
     const reason = e instanceof Why ? e.message : 'no_answer';

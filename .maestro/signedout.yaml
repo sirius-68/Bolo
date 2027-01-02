@@ -86,8 +86,22 @@ name: getit, looking around without an account (splash, opening, where are you, 
       id: "need-input"
     timeout: 10000
 - takeScreenshot: g07-need
+# two jobs in one sentence: neither is dropped, and nobody is sent to a guess
 - tapOn:
-    id: "need-Plumber"
+    id: "need-input"
+- inputText: "fix my sink and paint the living room"
+- hideKeyboard
+- tapOn:
+    id: "need-find"
+- extendedWaitUntil:
+    visible:
+      id: "need-maybe-Plumber"
+    timeout: 15000
+- assertVisible:
+    id: "need-maybe-Builder"
+- takeScreenshot: g07b-which-worker
+- tapOn:
+    id: "need-maybe-Plumber"
 - extendedWaitUntil:
     visible:
       id: "workers-prices"

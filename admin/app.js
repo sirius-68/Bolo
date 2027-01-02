@@ -1082,7 +1082,9 @@ PAGES.jobs = async () => {
   }
   const price = (b) => (b.amount ? cash(b.amount, curOf(b.price)) : b.price || '—');
   const list = rows.map((b) => {
-    const at = STEPS.findIndex((x) => x[0] === b.state);
+    // online, or at the worker's shop: nobody travels to the client
+    const steps = b.mode === 'online' || b.mode === 'shop' ? STEPS.filter((x) => x[0] !== 'onway') : STEPS;
+    const at = steps.findIndex((x) => x[0] === b.state);
     const st = JOB_STATE[b.state] || [b.state, ''];
     // a job that sits at one stage for a long time may need a nudge
     const hours = (Date.now() - new Date(b.updated_at)) / 3600000;
@@ -1091,7 +1093,7 @@ PAGES.jobs = async () => {
       'div',
       { class: 'item' + (b.state === 'cancelled' ? ' done' : '') },
       h('div', { class: 'row wrap' }, h('b', { class: 'grow clip' }, b.title || 'Job'), h('span', { class: 'num strong' }, price(b)), pill(st[0], st[1]), slow ? pill(`No change for ${waited(b.updated_at)}`, 'r') : null, h('span', { class: 'tiny faint num' }, ago(b.updated_at))),
-      b.state === 'cancelled' ? null : h('div', { class: 'row wrap tiny' }, STEPS.map(([k, l], i) => h('span', { class: i <= at ? 'strong' : 'faint' }, (i <= at ? '● ' : '○ ') + l))),
+      b.state === 'cancelled' ? null : h('div', { class: 'row wrap tiny' }, steps.map(([k, l], i) => h('span', { class: i <= at ? 'strong' : 'faint' }, (i <= at ? '● ' : '○ ') + l))),
       kv([
         ['Worker', b.worker || 'Deleted account'],
         ['Client', b.client || 'Deleted account'],

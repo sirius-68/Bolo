@@ -348,3 +348,46 @@ name: getit in French, in France, in euros (a plumber joins in Lyon, a client ha
       id: "chat-input"
     timeout: 15000
 - takeScreenshot: f45-chat
+# ---- this job is at her place in Lyon: he leaves, she can follow him, he arrives
+- launchApp:
+    clearState: true
+- runFlow: dismiss.yaml
+- extendedWaitUntil:
+    visible:
+      id: "intro-lang"
+    timeout: 40000
+- tapOn:
+    id: "intro-lang"
+- openLink: "getit://qa?email=${FR_WORK_EMAIL}&password=${TOUR_PASSWORD}&name=Luc%20Tour"
+- runFlow: home.yaml
+- waitForAnimationToEnd
+- runFlow: dismiss.yaml
+- tapOn:
+    id: "tab-jobs"
+- extendedWaitUntil:
+    visible: "Evier ${RUN.slice(-4)}.*"
+    timeout: 30000
+- tapOn: "Evier ${RUN.slice(-4)}.*"
+- extendedWaitUntil:
+    visible:
+      id: "tk-start"
+    timeout: 15000
+- assertVisible: "En route"
+- takeScreenshot: f50-worker-booked
+- tapOn:
+    id: "tk-start"
+- waitForAnimationToEnd
+- runFlow: allow.yaml
+- extendedWaitUntil:
+    visible:
+      id: "tk-arrive"
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: f51-on-the-way
+- tapOn:
+    id: "tk-arrive"
+- extendedWaitUntil:
+    visible:
+      id: "tk-done"
+    timeout: 20000
+- takeScreenshot: f52-working

@@ -41,7 +41,7 @@ import {
   trOther,
   updateJob,
 } from '../logic/work';
-import { WHENS, WHERES, Where, amount, areaLabel, hasArea, money, plural, titleOf, low, whenKey, whenText, whereFor } from './data';
+import { WHENS, WHERES, Where, amount, areaLabel, hasArea, money, plural, titleOf, low, whenKey, whenText, whereFor, wheresOf } from './data';
 import { myServices, priceFor, serviceFor, servicesOf } from './services';
 import { WANT_OF, Want, agentLeft, agentRequest, agentStart } from './agent';
 import { GIcon, GIconName } from './icons';
@@ -351,6 +351,9 @@ function BookSheet({ o }: { o: BookFor }) {
   // someone with several services: which one this job is for (their rating is kept per service)
   const theirs = p.services || [];
   const [service, setService] = useState<string | null>(o.service && theirs.includes(o.service) ? o.service : theirs.length === 1 ? theirs[0] : theirs.find((x) => x === serviceFor(p.role, o.need || '')) || null);
+  // how the work is done, when this worker does it in more than one way
+  const ways = wheresOf(o.worker, p.role);
+  const [where, setWhere] = useState<Where>(ways[0]);
   const book = () => {
     if (busy) return;
     if (off && po) {
@@ -371,7 +374,7 @@ function BookSheet({ o }: { o: BookFor }) {
     }
     if (need.trim().length < 3) return toast(tr('Say what the job is, in a few words'));
     Keyboard.dismiss();
-    sendHireRequest(o.worker, titleOf(need), price ? keep(+price, myCur()) : 'Agreed by call', when, service);
+    sendHireRequest(o.worker, titleOf(need), price ? keep(+price, myCur()) : 'Agreed by call', when, service, where);
     then(() => openChat(o.worker));
   };
   return (
@@ -397,6 +400,16 @@ function BookSheet({ o }: { o: BookFor }) {
               <Opt key={k} testID={`book-when-${k}`} label={k} on={when === k} onPress={() => setWhen(k)} />
             ))}
           </Wrap>
+          {ways.length > 1 ? (
+            <>
+              <Small>{tr('Where should it happen?')}</Small>
+              <Wrap>
+                {ways.map((k) => (
+                  <Opt key={k} testID={`book-where-${k}`} label={WHERES.find(([x]) => x === k)![1]} on={where === k} onPress={() => setWhere(k)} />
+                ))}
+              </Wrap>
+            </>
+          ) : null}
           <Small>{tr('The price you agreed (optional)')}</Small>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <Input testID="book-price" value={price} onChangeText={(v) => setPrice(v.replace(/[^\d]/g, ''))} placeholder="0" keyboardType="number-pad" maxLength={8} style={{ flex: 1 }} />
@@ -535,6 +548,8 @@ function ProblemSheet({ id }: { id: string }) {
 }
 
 const WHY_CLIENT = ['I found someone else', 'I don’t need it any more', 'It’s taking too long', 'Something else'];
+/** Reasons that mean the request is settled: it closes with the booking. For any other, it opens again. */
+const SETTLED = ['I found someone else', 'I don’t need it any more'];
 const WHY_WORKER = ['I can’t make it', 'It’s too far', 'An emergency', 'Something else'];
 /** Cancel a booked job, with the reason. Free before the worker sets off. */
 export function openCancel(bookingId: string) {
@@ -548,6 +563,7 @@ function CancelSheet({ id }: { id: string }) {
   const iWork = b.worker === 'me';
   const other = trOther(b);
   const f = fname(P(other).name);
+  const reopen = iWork || !SETTLED.includes(why);
   return (
     <View>
       <H>{tr('Cancel this job?')}</H>
@@ -557,6 +573,11 @@ function CancelSheet({ id }: { id: string }) {
           <Pill key={n} testID={`cancel-${n}`} label={n} on={why === n} onPress={() => setWhy(n)} />
         ))}
       </Wrap>
+      {!iWork && b.post ? (
+        <T testID="cancel-request" s={13} lh={1.45} c="muted" style={{ marginTop: 14 }}>
+          {reopen ? tr('Your request opens again, so you can choose another offer.') : tr('Your request closes too: workers stop seeing it.')}
+        </T>
+      ) : null}
       <Big
         testID="cancel-ok"
         title={tr('Cancel the job')}
@@ -565,10 +586,13 @@ function CancelSheet({ id }: { id: string }) {
         style={{ marginTop: 20 }}
         onPress={async () => {
           setBusy(true);
+          const ok = await cancelBooking(b.id, reopen);
+          setBusy(false);
+          // (not cancelled: the message on screen says why, and the job stays)
+          if (!ok) return;
           if (why) void sendText(other, tr('I had to cancel the job ({x}).', { x: low(tr(why)) }));
-          await cancelBooking(b.id);
           gsheet.close();
-          setTimeout(() => router.replace(`/cancelled?who=${encodeURIComponent(other)}&need=${encodeURIComponent(b.title)}&work=${iWork ? 1 : ''}` as any), 240);
+          setTimeout(() => router.replace(`/cancelled?who=${encodeURIComponent(other)}&need=${encodeURIComponent(b.title)}&work=${iWork ? 1 : ''}&post=${!iWork && reopen && b.post ? encodeURIComponent(b.post) : ''}` as any), 240);
         }}
       />
       <Link testID="cancel-keep" title={tr('Keep the job')} color="text" h={48} style={{ marginTop: 6 }} onPress={() => gsheet.close()} />
@@ -598,6 +622,8 @@ function OfferSheet({ o }: { o: { postId?: string; chat?: string } }) {
   // a price sent in chat: which of my services it is for (a request already says its own)
   const mineNames = myServices().map((x) => x.skill);
   const [svc, setSvc] = useState<string | null>(mineNames.length === 1 ? mineNames[0] : null);
+  const ways = wheresOf('me', db.user.skills[0] || '');
+  const [where, setWhere] = useState<Where>(ways[0]);
   const { base: common, step } = usual(cur);
   const base = amount(mine?.price) || amount(price) || common;
   const chips = [...new Set([0.8, 1, 1.25, 1.5].map((k) => Math.max(step, Math.round((base * k) / step) * step)))];
@@ -613,7 +639,7 @@ function OfferSheet({ o }: { o: { postId?: string; chat?: string } }) {
       return then(() => router.replace(`/wsent?id=${po.id}` as any));
     }
     if (job.trim().length < 3) return toast(tr('Say what the job is, in a few words'));
-    sendQuote(who, titleOf(job), String(n), time ? dayText('Today', time) : key, 'worker', svc);
+    sendQuote(who, titleOf(job), String(n), time ? dayText('Today', time) : key, 'worker', svc, where);
     gsheet.close();
   };
   return (
@@ -628,6 +654,16 @@ function OfferSheet({ o }: { o: { postId?: string; chat?: string } }) {
             <>
               <Small>{tr('Which of your services is it?')}</Small>
               <ServiceChips ids="offer-svc" list={mineNames} value={svc} onChange={setSvc} />
+            </>
+          ) : null}
+          {ways.length > 1 ? (
+            <>
+              <Small>{tr('Where should it happen?')}</Small>
+              <Wrap>
+                {ways.map((k) => (
+                  <Opt key={k} testID={`offer-where-${k}`} label={k === 'place' ? 'At the client’s place' : k === 'shop' ? 'At your shop' : 'Online'} on={where === k} onPress={() => setWhere(k)} />
+                ))}
+              </Wrap>
             </>
           ) : null}
         </>

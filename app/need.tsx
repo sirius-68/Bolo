@@ -4,11 +4,11 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { KeyAvoid } from '../src/g/keyboard';
 import { tap } from '../src/g/touch';
-import { NEEDS, Understood, understand } from '../src/g/data';
+import { NEEDS, Understood, titleFor, tradesFor, understand } from '../src/g/data';
 import { canListen } from '../src/g/speech';
 import { GIcon } from '../src/g/icons';
 import { RED, ft, useG } from '../src/g/theme';
-import { Big, Round, Screen, T } from '../src/g/ui';
+import { Big, Pill, Round, Screen, T } from '../src/g/ui';
 import { tr } from '../src/logic/lang';
 
 /** "What do you need?" Type it in your own words, or pick an everyday need. */
@@ -17,8 +17,9 @@ export default function Need() {
   const ins = useSafeAreaInsets();
   const p = useLocalSearchParams<{ q?: string; miss?: string }>();
   const [q, setQ] = useState(typeof p.q === 'string' ? p.q : '');
-  // miss=1: what was said out loud matched no kind of worker, so it arrives here to be put another way
+  // miss=1: what was said out loud didn't clearly say which kind of worker, so it arrives here to be picked or put another way
   const [miss, setMiss] = useState(p.miss === '1');
+  const maybe = miss ? tradesFor(q) : [];
   const [busy, setBusy] = useState(false);
   const input = useRef<TextInput>(null);
   const close = () => (router.canGoBack() ? router.back() : router.replace('/find' as any));
@@ -60,7 +61,16 @@ export default function Need() {
             style={[ft(16, 6, t.text), { flex: 1, height: '100%', paddingVertical: 0, lineHeight: undefined }]}
           />
         </View>
-        {miss ? (
+        {maybe.length ? (
+          <View style={{ marginTop: 14 }}>
+            <T s={15} w={8}>{tr('Which kind of worker do you need?')}</T>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+              {maybe.map((trade) => (
+                <Pill key={trade} testID={`need-maybe-${trade}`} label={trade} on={false} onPress={() => open(titleFor(trade, q), trade)} />
+              ))}
+            </View>
+          </View>
+        ) : miss ? (
           <T s={13} w={7} lh={1.45} c={t.accent} style={{ marginTop: 10 }}>{tr('We’re not sure which kind of worker that is. Try other words, or pick one below.')}</T>
         ) : null}
         <T s={13} w={7} c={t.muted} style={{ marginTop: 22, marginBottom: 4 }}>{tr('Or pick one')}</T>

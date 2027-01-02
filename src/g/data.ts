@@ -1,12 +1,13 @@
 /* What the getit screens need from the data model: the mode (hiring or working), turning what someone
    typed into a trade, and finding workers for it. */
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { db, Person, Post } from '../data/db';
-import { CATS, detectCat } from '../data/catalog';
-import { serviceFor, servicesOf } from '../../supabase/functions/_shared/services';
+import { db, Booking, Person, Post, Where } from '../data/db';
+import { CATS } from '../data/catalog';
+import { jobsIn, match, serviceFor } from '../../supabase/functions/_shared/match';
+import { servicesOf } from '../../supabase/functions/_shared/services';
 import { supabase } from '../lib/supabase';
 import { bump } from '../logic/live';
-import { cityLabel, kmOf } from '../logic/core';
+import { cityLabel, fname, kmOf } from '../logic/core';
 import { PROFILE_COLS, PROFILE_RAW, haversine, isBlocked, personFrom } from '../logic/server';
 import { isFr, tr } from '../logic/lang';
 import { whenKey, whenText } from '../logic/when';
@@ -60,78 +61,27 @@ export const NEEDS: [string, string][] = [
   ['Braids at home', 'Hairdresser'],
 ];
 
-/** Words that point to a trade. Checked in order; the first trade with a match wins. */
-const HINTS: [string, RegExp][] = [
-  ['Plumber', /plumb|leak|sink|tap\b|faucet|pipe|toilet|drain|water heater|shower/],
-  ['Electrician', /electric|power|light|socket|wiring|wire\b|fuse|breaker|generator|bulb|switch/],
-  ['Tailor', /tailor|sew|dress|kaba|cloth|trouser|hem\b|alter|zip/],
-  ['Cleaner', /clean|laundry|wash|tidy|mop|dust/],
-  ['Mechanic', /mechanic|car\b|engine|brake|tyre|tire|oil change|motor|bike/],
-  ['Hairdresser', /hair|braid|barber|wig|cornrow|weave|shave/],
-  ['Builder', /build|brick|wall|roof|tile|cement|paint|mason|carpent|door|window/],
-  ['Driver', /driver|drive me|ride|pick ?up|drop/],
-  ['Delivery', /deliver|parcel|package|courier|send .* to/],
-  ['Cook', /cook|chef|cater|food for|meal/],
-  ['Nanny', /nanny|babysit|child ?care|look after my (child|kid|baby)/],
-  ['Teacher', /teach|tutor|lesson|homework|math|english class/],
-  ['Designer', /design|logo|flyer|poster|banner/],
-  ['Developer', /develop|website|web ?site|app\b|software|program/],
-  ['Security', /security|guard|watchman/],
-  ['Nurse', /nurse|injection|care for (my )?(mother|father|parent)|elderly/],
-  ['Farmer', /farm|harvest|plant\b|weeding/],
-  ['Events', /event|wedding plan|decorat|dj\b|mc\b|party/],
-  ['Writer', /write|cv\b|letter|translate|proofread/],
-  ['Accountant', /account|tax|bookkeep|payroll/],
-];
-/** The same in French, for words without their accents (see plain). Whole-sentence cases come first. */
-const HINTS_FR: [string, RegExp][] = [
-  ['Builder', /fuite.*(toit|plafond)|toit.*fuite/],
-  ['Nurse', /prise de sang|infirm|piqure|pansement|personne agee|soins\b|kine(si)?\b|massage/],
-  ['Electrician', /machine a laver|lave-?(linge|vaisselle)|electri|courant|\bprises?\b|lumiere|ampoule|disjonct|cabl|interrupteur|lustre|compteur|solaire|\bclim|frigo|refrigerateur|groupe electrogene/],
-  ['Plumber', /plomb|fuite|evier|robinet|tuyau|toilette|\bwc\b|lavabo|douche|baignoire|chauffe-?eau|canalisation|bouche|siphon/],
-  ['Tailor', /couture|couturi|coudre|cousu|robe\b|retouche|ourlet|pantalon|costume|rideau|fermeture eclair|vetement/],
-  ['Hairdresser', /coiff|tresse|cheveu|barbier|\bbarbe\b|perruque|tissage|maquill|ongle|manucure/],
-  ['Mechanic', /mecan|voiture|moteur|frein|pneu|vidange|batterie|\bmoto\b|scooter|embrayage|carross|garagiste/],
-  ['Cleaner', /\bmenag|nettoy|lessive|repass|laver|vitre/],
-  ['Delivery', /livr(er|aison|eur)|colis|coursier|paquet/],
-  ['Driver', /chauffeur|conduire|conducteur|conduite|aeroport|demenag|camion|\btaxi/],
-  ['Nanny', /nounou|baby|garde d.?enfant|garder (mes|mon|ma|les|nos) (enfant|fils|fille|bebe|petit)/],
-  ['Cook', /cuisinier|cuisiner|traiteur|repas|gateau|patiss|\bchef\b|\bbuffet/],
-  ['Teacher', /\bcours\b|\bprof\b|professeur|devoirs|soutien scolaire|\bmaths?\b|lecon|examen|\bbac\b/],
-  ['Builder', /macon|carrel|peint|peindre|\btoit|toiture|\bmurs?\b|plafond|menuis|charpent|\bporte\b|fenetre|soud(er|eur|ure)|beton|renov|travaux|platre|parquet|bricol|monter un meuble/],
-  ['Designer', /graphi|\blogo|affiche|carte de visite/],
-  ['Developer', /site (web|internet)|application|\bappli\b|logiciel|developpeur|informaticien/],
-  ['Security', /gardien|vigile|securite|videosurveillance/],
-  ['Farmer', /agricul|recolte|jardin|pelouse|gazon|\bhaie|elevage/],
-  ['Events', /mariage|\bfete|evenement|\bsono\b|animateur|anniversaire|bapteme/],
-  ['Writer', /\bcv\b|lettre|redact|tradu(ire|ct)|relecture|discours/],
-  ['Accountant', /comptab|impot|fiche de paie|bilan comptable/],
-  ['Coach', /coach|musculation|entraineur|\byoga/],
-  ['Sales', /vendeur|commercial\b|publicite|reseaux sociaux/],
-  ['Admin', /secretaire|saisie|assistant/],
-];
+/** The name of a skill, in the words of the screen or of a person ("Plumber", "plumbers", "plombier"), or null. */
+const named = (q: string) => CATS.find(([c]) => q === c.toLowerCase() || q === pluralEn(c) || q === tr(c).toLowerCase() || q === plural(c))?.[0] || null;
+/** The skill for what someone typed ("my sink is leaking" → Plumber), or null when the words don't clearly say one. */
+export const tradeFor = (text: string): string | null => named(text.toLowerCase().trim()) || match(text).trade;
+/** The skills it could be, most likely first. */
+export const tradesFor = (text: string): string[] => {
+  const one = named(text.toLowerCase().trim());
+  return one ? [one] : match(text).likely;
+};
+/** The words of a request that are about this skill, as a title: "fix my sink and paint the living room" is two jobs,
+    and the plumber's is "Fix my sink". */
+export const titleFor = (trade: string, text: string) => titleOf(jobsIn(text).find((x) => x.trade === trade)?.text || text);
 /** Lower case, without accents, with plain apostrophes. */
 const plain = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/’/g, "'");
-/** The trade for what someone typed ("my sink is leaking" → Plumber), or null when nothing fits. */
-export function tradeFor(text: string): string | null {
-  const q = text.toLowerCase().trim();
-  if (!q) return null;
-  const exact = CATS.find(([c]) => q === c.toLowerCase() || q === pluralEn(c) || q === tr(c).toLowerCase() || q === plural(c));
-  if (exact) return exact[0];
-  // both languages are read whatever the app is in; its own comes first
-  const en = () => HINTS.find(([, re]) => re.test(q))?.[0];
-  const fr = () => HINTS_FR.find(([, re]) => re.test(plain(q)))?.[0];
-  const hint = isFr() ? fr() || en() : en() || fr();
-  if (hint) return hint;
-  const named = CATS.find(([c]) => q.includes(c.toLowerCase()) || q.includes(tr(c).toLowerCase()));
-  if (named) return named[0];
-  // the longer keyword lists used when a job is posted
-  const guess = detectCat(q);
-  return guess && CATS.some(([c]) => c === guess) ? guess : null;
-}
 /** What was understood from someone's words: the skill, the service under it (when the words say), a title,
     and, when the person said them, when they want it and what they can pay. */
-export type Understood = { trade: string | null; title: string; service?: string | null; when?: 'now' | 'today' | 'tomorrow' | 'week' | null; budget?: number | null };
+export type Understood = {
+  /** null: not clear (tradesFor says what it could be, for the person to pick from) */
+  trade: string | null;
+  title: string; service?: string | null; when?: 'now' | 'today' | 'tomorrow' | 'week' | null; budget?: number | null;
+};
 /** An amount with what may stand around it: "€80", "80 euros", "5k", "10 mille", "5000 fcfa". */
 const MONEY_SAID = /([€£$]\s?)?(\d[\d ,.]{0,9}\d|\d)\s*(k|mille|thousand)?\s*(fcfa|cfa|xaf|xof|frs?|francs?|euros?|eur|pounds?|quid|gbp|livres?|dollars?|bucks|usd|chf|kr|kronor|kroner|z[lł]|pln|kc|czk|ft|huf|lei|ron|€|£|\$)?(?![\w€£$])/g;
 /** "today", "now", "5000", "5k", "10 mille": what the words say about when and how much (nothing when they don't). */
@@ -151,14 +101,16 @@ export function hintsOf(text: string): Pick<Understood, 'when' | 'budget'> {
   }
   return { when, budget };
 }
-/** Understand a need: the word lists first (instant, works offline); when they find no skill, the server's AI,
-    which also reads French and Pidgin. Gives up after a few seconds so nobody waits on a slow connection. */
+/** Understand a need. The words are weighed on the phone (at once, offline too). When they don't clearly say one
+    skill, the server's AI is asked; when it can't tell either, there is no skill and the person picks. Nobody is
+    sent to a guess. Gives up on the AI after a few seconds, so nobody waits on a slow connection. */
 export async function understand(text: string): Promise<Understood> {
   const said = text.trim();
-  const local = tradeFor(said);
   const hints = hintsOf(said);
-  if (local) return { trade: local, title: titleOf(said), service: serviceFor(local, said), ...hints };
-  if (said.length < 3) return { trade: null, title: titleOf(said), ...hints };
+  const title = titleOf(said);
+  const trade = tradeFor(said);
+  if (trade) return { trade, title, service: serviceFor(trade, said), ...hints };
+  if (said.length < 3) return { trade: null, title, ...hints };
   try {
     const ask = supabase.functions.invoke('understand', { body: { text: said.slice(0, 200) } });
     const r: any = await Promise.race([ask, new Promise((res) => setTimeout(() => res(null), 7000))]);
@@ -166,13 +118,13 @@ export async function understand(text: string): Promise<Understood> {
     if (d && typeof d.trade === 'string' && CATS.some(([c]) => c === d.trade))
       return {
         trade: d.trade,
-        title: typeof d.title === 'string' && d.title.trim() ? titleOf(d.title) : titleOf(said),
+        title: typeof d.title === 'string' && d.title.trim() ? titleOf(d.title) : title,
         service: (typeof d.service === 'string' && servicesOf(d.trade).includes(d.service) ? d.service : null) || serviceFor(d.trade, said),
         when: hints.when || (['now', 'today', 'tomorrow', 'week'].includes(d.when) ? d.when : null),
         budget: hints.budget || (Number(d.budget) >= leastOf(myCur()) ? Math.round(Number(d.budget)) : null),
       };
   } catch {}
-  return { trade: null, title: titleOf(said), ...hints };
+  return { trade: null, title, ...hints };
 }
 const ODD: Record<string, string> = { delivery: 'delivery people', sales: 'sales people', admin: 'admin assistants', security: 'security guards', events: 'event planners', nanny: 'nannies', coach: 'coaches' };
 const pluralEn = (trade: string) => ODD[trade.toLowerCase()] || trade.toLowerCase() + 's';
@@ -250,8 +202,8 @@ export const WHENS: [string, string][] = [
   ['Tomorrow', 'Workers answer when they can. We tell you about each offer.'],
   ['This week', 'More workers are asked if nobody answers. Offers show here as they arrive.'],
 ];
-/** Where the job happens. */
-export type Where = 'place' | 'shop' | 'online';
+/** Where the job happens, as the person asking says it. */
+export type { Where };
 export const WHERES: [Where, string][] = [
   ['place', 'At my place'],
   ['shop', 'At their shop'],
@@ -263,8 +215,23 @@ export function whereFor(trade: string): Where {
   if (/^(Tailor|Hairdresser|Mechanic)$/.test(trade)) return 'shop';
   return 'place';
 }
+const WAY: Record<string, Where> = { go: 'place', come: 'shop', online: 'online' };
+/** The ways a worker does jobs ("How do you work?"), the usual one for this trade first. All three when they never said. */
+export function wheresOf(id: string, trade: string): Where[] {
+  const ways = id === 'me' ? (db.PR.area as any)?.ways : PROFILE_RAW[id]?.area?.ways;
+  const said = (Array.isArray(ways) ? ways : []).map((w: string) => WAY[w]).filter(Boolean);
+  const all: Where[] = said.length ? said : ['place', 'shop', 'online'];
+  const usual = whereFor(trade);
+  return [...all].sort((a, b) => +(b === usual) - +(a === usual));
+}
+/** Where a booked job happens, for the person looking at it. */
+export function whereText(b: Booking): string {
+  if (b.mode === 'online') return tr('Online');
+  if (b.mode === 'shop') return [b.worker === 'me' ? tr('At your shop') : tr('At {f}’s shop', { f: fname(db.P[b.worker]?.name || '') }), b.area].filter(Boolean).join(' · ');
+  return tr(b.area || '');
+}
 /** My requests that are still looking for someone. */
-export const myRequests = () => db.POSTS.filter((p) => p.mine && p.kind === 'request' && p.as !== 'business' && p.status !== 'closed' && p.status !== 'booked' && !p.booked);
+export const myRequests = () => db.POSTS.filter((p) => p.mine && p.kind === 'request' && p.as !== 'business' && p.status !== 'closed' && p.status !== 'booked');
 /** Too far for work done on the spot (over 100 km, when both places are known). Jobs asked of me come as updates anyway. */
 const tooFar = (p: Post) => {
   const me = db.user.coord;
@@ -272,7 +239,7 @@ const tooFar = (p: Post) => {
 };
 /** Requests from other people that fit what I do (my trades first). */
 export const jobsForMe = () =>
-  db.POSTS.filter((p) => p.kind === 'request' && !p.mine && p.client !== 'me' && p.status !== 'closed' && p.status !== 'booked' && !p.booked && !isBlocked(p.client || '') && !tooFar(p)).sort(
+  db.POSTS.filter((p) => p.kind === 'request' && !p.mine && p.client !== 'me' && p.status !== 'closed' && p.status !== 'booked' && !isBlocked(p.client || '') && !tooFar(p)).sort(
     (a, b) => +db.user.skills.includes(b.cat || '') - +db.user.skills.includes(a.cat || '') || (b.urgent ? 1 : 0) - (a.urgent ? 1 : 0) || (b.at || 0) - (a.at || 0),
   );
 /** What I earned from jobs both sides closed, since Monday. Money of one currency is added up: the one of my

@@ -4,7 +4,7 @@ import { db } from '../data/db';
 import { CATS, SKILLS } from '../data/catalog';
 import { bump } from '../logic/live';
 import { cityLabel } from '../logic/core';
-import { markStarted, setMode, titleOf, tradeFor, understand } from './data';
+import { markStarted, setMode, titleOf, tradesFor, understand } from './data';
 import { tr } from '../logic/lang';
 import { distText } from '../logic/money';
 
@@ -38,7 +38,7 @@ export function tradesLike(text: string): string[] {
   const out: string[] = [];
   const add = (c?: string | null) => c && !out.includes(c) && out.push(c);
   CATS.forEach(([c]) => (c.toLowerCase().startsWith(q) || tr(c).toLowerCase().startsWith(q)) && add(c));
-  add(tradeFor(q));
+  tradesFor(q).forEach(add);
   CATS.forEach(([c]) => (c.toLowerCase().includes(q) || tr(c).toLowerCase().includes(q)) && add(c));
   return out.slice(0, 6);
 }

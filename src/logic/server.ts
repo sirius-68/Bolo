@@ -260,7 +260,6 @@ export function postFrom(r: any): Post {
   const old = db.POSTS.find((x) => x.id === r.id);
   if ((old as any)?.tmp) (po as any).tmp = (old as any).tmp;
   if (old?.offerList) po.offerList = old.offerList;
-  if (old?.booked) po.booked = old.booked;
   return po;
 }
 /** One post that isn't in the feed yet (opened from a notification or a link). */
@@ -313,8 +312,6 @@ async function loadApplications() {
     po.offerList = (onMine.data || [])
       .filter((a: any) => a.post_id === pid && a.stage !== 'declined')
       .map((a: any) => ({ id: a.id, by: L(a.applicant_id), price: a.price, when: a.when_text, msg: a.msg, stage: po.as === 'business' ? (a.stage === 'accepted' ? 'hired' : a.stage) : undefined, cv: a.cv }));
-    const acc = (onMine.data || []).find((a: any) => a.post_id === pid && (a.stage === 'accepted' || a.stage === 'hired'));
-    if (acc && po.as !== 'business') po.booked = L(acc.applicant_id);
   });
   // offers the other way round need their posts loaded (e.g. an old job not in the recent feed)
   const missing = (mineQ.data || []).map((a: any) => a.post_id).filter((id: string) => !db.POSTS.some((p) => p.id === id));
@@ -647,7 +644,7 @@ export function markRead(cid: string) {
 }
 
 /* ================================================================ bookings */
-const BOOKING_COLS = 'id,worker_id,client_id,business_id,post_id,conversation_id,title,when_text,price,amount,area,state,eta_min,log,created_at,dest_lng,dest_lat,service';
+const BOOKING_COLS = 'id,worker_id,client_id,business_id,post_id,conversation_id,title,when_text,price,amount,area,state,eta_min,log,created_at,dest_lng,dest_lat,service,mode';
 const REVIEWED = new Set<string>();
 function bookingFrom(r: any): Booking {
   const iWork = r.worker_id === db.uid;
@@ -671,6 +668,7 @@ function bookingFrom(r: any): Booking {
     as: r.business_id && r.client_id === db.uid ? 'business' : 'regular',
     reviewed: REVIEWED.has(r.id) ? 1 : undefined,
     amt: r.amount,
+    mode: r.mode || 'place',
     service: r.service || undefined,
     post: r.post_id || undefined,
     cid: r.conversation_id || undefined,
@@ -715,6 +713,8 @@ function upsertBooking(r: any) {
   }
   if (r.state === 'cancelled') {
     if (i >= 0) db.BOOKINGS.splice(i, 1);
+    // the request it came from is open again (or closed): the server says which
+    if (r.post_id && was) void refreshPosts();
   } else if (i >= 0) db.BOOKINGS[i] = { ...bookingFrom({ ...r, dest_lng: r.dest_lng ?? db.BOOKINGS[i].dest?.[0], dest_lat: r.dest_lat ?? db.BOOKINGS[i].dest?.[1] }) };
   else db.BOOKINGS.unshift(bookingFrom(r));
   db.hired = [...new Set(db.BOOKINGS.filter((b) => b.client === 'me' && b.state !== 'confirmed').map((b) => b.worker))];

@@ -53,7 +53,7 @@ export default function WRequest() {
   const cur = curOf(po);
   const mine = db.myOffers[po.id];
   const photo = po.photos?.[0];
-  const taken = po.status === 'booked' || po.status === 'closed' || !!po.booked;
+  const taken = po.status === 'booked' || po.status === 'closed';
   const viaAgent = po.agent === '1';
   // the getit agent asked whether the client's budget works (once; my price stays unless I say yes)
   const ask = mine && mine.state !== 'acc' && !taken ? mine.ask : undefined;
