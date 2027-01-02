@@ -1,7 +1,7 @@
 /* Jobs, offers, bookings, chats and notifications, on real accounts.
    Each action writes to the server; the local model is updated at once and then corrected by what the server
    sends back (see server.ts). Nothing here pretends to be the other person. */
-import { db, Booking, Msg, Post, Notif, CvFile } from '../data/db';
+import { db, Booking, Msg, Post, Notif, CvFile, Where } from '../data/db';
 import { STAGES } from '../data/catalog';
 import { toast, undoBar } from '../g/notice';
 import { supabase } from '../lib/supabase';
@@ -58,13 +58,15 @@ export function follow(id: string) {
     }
   })();
 }
-const myPlace = () => (db.user.coord ? { lng: db.user.coord[0], lat: db.user.coord[1] } : {});
+/** What a price sent in a chat says about the place. My exact position is not in it: the other person could read
+    it there. When the job is booked and someone has to come to me, the server takes it from my private profile. */
+const placeOf = (mode: Where) => ({ type: mode, ...(mode === 'place' ? { area: [db.PR.area.home, cityLabel()].filter(Boolean).join(', ') } : {}) });
 /** Sends a priced job request to a person in chat; when they accept, the job is booked. */
-export function sendHireRequest(id: string, job: string, price: string, whenKey: string, service?: string | null) {
+export function sendHireRequest(id: string, job: string, price: string, whenKey: string, service: string | null, mode: Where) {
   const when = dayText(whenKey);
   add(db.hired, id); // shows as "Requested" until they answer
   bump();
-  sendMessage(id, inboxNow(), 'offer', '', { job, price, when, dur: 'Hire request', ...(service ? { service } : {}), worker: 'recipient', area: [db.PR.area.home, cityLabel()].filter(Boolean).join(', '), ...myPlace() })
+  sendMessage(id, inboxNow(), 'offer', '', { job, price, when, dur: 'Hire request', ...(service ? { service } : {}), worker: 'recipient', ...placeOf(mode) })
     .then(() => toast(tr('Request sent to {name}', { name: P(id).name })))
     .catch((e) => {
       db.hired = db.hired.filter((x) => x !== id);
@@ -362,13 +364,13 @@ export function acceptOffer(jobId: string, i: number) {
   const po = postById(jobId)!;
   const o = po.offerList![i];
   if (!o.id) return toast(tr('Please wait a moment and try again'));
-  po.booked = o.by;
+  po.status = 'booked';
   add(db.hired, o.by);
   bump();
   (async () => {
     const { data, error } = await supabase.rpc('accept_application', { p_application: o.id });
     if (error) {
-      po.booked = undefined;
+      po.status = 'open';
       db.hired = db.hired.filter((x) => x !== o.by);
       bump();
       return fail(error);
@@ -396,12 +398,10 @@ export const bk = (id: string) => db.BOOKINGS.find((x) => x.id === id);
 export const trOther = (b: Booking) => (b.worker === 'me' ? b.client : b.worker);
 /** Bookings for the active profile: Regular sees personal jobs both ways, Business sees its company bookings. */
 export const myBookings = () => db.BOOKINGS.filter((b) => (isW() ? b.worker === 'me' || (b.client === 'me' && b.as !== 'business') : b.client === 'me' && b.as === 'business'));
-async function step(b: Booking, state: Booking['state'] | 'cancelled', eta?: number) {
+async function step(b: Booking, state: Booking['state'], eta?: number) {
   const before = { state: b.state, log: { ...b.log } };
-  if (state !== 'cancelled') {
-    b.state = state;
-    b.log[state] = nowT();
-  }
+  b.state = state;
+  b.log[state] = nowT();
   bump();
   const { error } = await supabase.rpc('booking_step', { p_booking: b.id, p_state: state, p_eta: eta ?? null });
   if (error) {
@@ -413,7 +413,7 @@ async function step(b: Booking, state: Booking['state'] | 'cancelled', eta?: num
   }
   return true;
 }
-/** Worker: I'm leaving now. Shares my position with the client until I arrive. */
+/** Worker: I'm leaving now (a job at the client's place). Shares my position with the client until I arrive. */
 export async function wStart(id: string) {
   const b = bk(id)!;
   const eta = await startSharing(b);
@@ -427,6 +427,10 @@ export async function wArrive(id: string) {
   stopSharing();
   b.eta = 0;
   if (await step(b, 'working')) toast(tr('Job started, good luck!'));
+}
+/** Worker: I'm starting (a job online or at my shop: nobody travels to the client, nobody is followed). */
+export async function wBegin(id: string) {
+  if (await step(bk(id)!, 'working')) toast(tr('Job started, good luck!'));
 }
 export async function wDone(id: string) {
   // (no toast: the screen itself then says who we are waiting for)
@@ -442,16 +446,22 @@ export function reportIssue(id: string) {
   const b = bk(id)!;
   step(b, 'working').then((ok) => ok && toast(tr('We’ve told {name} something isn’t right', { name: fname(P(b.worker).name) })));
 }
-export async function cancelBooking(id: string) {
+/** Cancel a booked job. The request it came from opens again with its other offers, or closes too when `reopen` is
+    false (the client needs nobody any more). Returns whether it is cancelled. */
+export async function cancelBooking(id: string, reopen = true): Promise<boolean> {
   const b = bk(id);
-  if (!b) return;
-  if (b.worker === 'me') stopSharing();
-  if (await step(b, 'cancelled')) {
-    db.BOOKINGS = db.BOOKINGS.filter((x) => x.id !== id);
-    db.hired = db.hired.filter((x) => x !== b.worker);
-    toast(tr('Booking cancelled'));
-    bump();
+  if (!b) return false;
+  const { error } = await supabase.rpc('cancel_booking', { p_booking: b.id, p_reopen: reopen });
+  if (error) {
+    fail(error);
+    return false;
   }
+  if (b.worker === 'me') stopSharing();
+  db.BOOKINGS = db.BOOKINGS.filter((x) => x.id !== id);
+  db.hired = db.hired.filter((x) => x !== b.worker);
+  bump();
+  if (b.post) await refreshPosts().catch(() => {});
+  return true;
 }
 /** After a restart: keep sharing my position if I'm on the way to a job. */
 export function resumeSharing() {
@@ -544,7 +554,7 @@ export function answerOffer(id: string, i: number, st: 'acc' | 'dec') {
     bump();
   })();
 }
-export function sendQuote(id: string, job: string, price: string, whenKey: string, as?: 'worker' | 'client', service?: string | null) {
+export function sendQuote(id: string, job: string, price: string, whenKey: string, as: 'worker' | 'client' | undefined, service: string | null, mode: Where) {
   const when = dayText(whenKey);
   const hiring = as ? as === 'client' : hiringIn(id);
   sendMessage(id, inboxNow(), 'offer', '', {
@@ -555,8 +565,7 @@ export function sendQuote(id: string, job: string, price: string, whenKey: strin
     dur: hiring ? 'Price offered by you' : service || mySkill() || 'Price',
     ...(service ? { service } : {}),
     worker: hiring ? 'recipient' : 'sender',
-    area: [db.PR.area.home, cityLabel()].filter(Boolean).join(', '),
-    ...(hiring ? myPlace() : {}),
+    ...placeOf(mode),
   }).catch(fail);
 }
 /** In this chat, am I the one hiring? Decided from what we did: their job I offered on, my job they offered on, an open booking. */

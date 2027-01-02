@@ -3,7 +3,8 @@
    words allow it, and ratings are kept per service, so "4.9 ★" never hides that it was earned on another kind of job. */
 import { db, Service } from '../data/db';
 import { supabase } from '../lib/supabase';
-import { SERVICE_LIST, serviceFor, servicesOf } from '../../supabase/functions/_shared/services';
+import { serviceFor } from '../../supabase/functions/_shared/match';
+import { SERVICE_LIST, servicesOf } from '../../supabase/functions/_shared/services';
 import { tradeFor } from './data';
 import { known } from '../logic/money';
 

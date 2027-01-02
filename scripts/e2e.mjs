@@ -323,11 +323,16 @@ if (ready) {
     const bid = must(await A.sb.rpc('accept_application', { p_application: off.id }), 'book the pick');
     const done = must(await A.sb.rpc('agent_tick', { p_post: p.id }));
     expect(done.state === 'booked', 'after booking the agent says ' + done.state);
-    const b = must(await A.sb.from('booking_cards').select('service,price').eq('id', bid).maybeSingle());
+    const b = must(await A.sb.from('booking_cards').select('service,price,mode,dest_lng').eq('id', bid).maybeSingle());
     expect(b?.service === 'Leak repair', 'the job does not carry its service');
+    // it was asked for online: no destination, and no way to share a position for it
+    expect(b.mode === 'online' && b.dest_lng === null, `an online job has mode ${b.mode} and destination ${b.dest_lng}`);
+    const spy = await B.sb.from('booking_locations').insert({ booking_id: bid, lat: 4.05, lng: 9.7 });
+    expect(spy.error, 'a position could be shared for an online job');
     const twice = await A.sb.rpc('accept_application', { p_application: off.id });
     expect(twice.error, 'a request was booked twice');
     // the job is done and rated: the stars count for that service, and only as a worker
+    // (the steps an app from before sends for every job: on an online one "on the way" means starting)
     for (const [who, st, eta] of [[B, 'onway', 5], [B, 'working', null], [B, 'done', null], [A, 'confirmed', null]]) must(await who.sb.rpc('booking_step', { p_booking: bid, p_state: st, p_eta: eta }), st);
     must(await A.sb.from('reviews').insert({ booking_id: bid, reviewee_id: B.id, stars: 4, tags: [], body: '', what: 'E2E agent leak' }));
     must(await B.sb.from('reviews').insert({ booking_id: bid, reviewee_id: A.id, stars: 1, tags: [], body: '', what: 'E2E agent leak' }));
@@ -337,6 +342,29 @@ if (ready) {
     const ana = must(await B.sb.from('profile_cards').select('rating,reviews,client_rating,client_reviews').eq('id', A.id).maybeSingle());
     expect(!ana.reviews && Number(ana.client_rating) === 1, 'a rating as a client is mixed into the work rating');
     return `pick ${o.amount} FCFA · ${rows.length} rating lines for Ben`;
+  });
+
+  // ---- a cancelled booking leaves nothing behind
+  await step('the worker cancels: the request is open again, and can be booked again; the client cancels for good: it closes', async () => {
+    const p = must(await A.sb.from('posts').insert({ author_id: A.id, business_id: null, kind: 'request', title: 'E2E cancel', body: '', cat: 'Plumber', area: 'Online', photos: [], data: { type: 'online', when: 'Flexible' } }).select('id').single());
+    const book = async (price) => {
+      const o = must(await B.sb.from('applications').insert({ post_id: p.id, price, when_text: 'Tomorrow', msg: '' }).select('id').single(), 'offer ' + price);
+      return must(await A.sb.rpc('accept_application', { p_application: o.id }), 'book ' + price);
+    };
+    const state = async () => {
+      const post = must(await A.sb.from('post_feed').select('status,offers').eq('id', p.id).maybeSingle());
+      const standing = must(await A.sb.from('applications').select('stage').eq('post_id', p.id).neq('stage', 'withdrawn'));
+      return `${post.status}, ${post.offers} offers, ${standing.map((x) => x.stage).join('+') || 'none standing'}`;
+    };
+    const first = await book('XAF 6,000');
+    expect((await state()) === 'booked, 1 offers, accepted', 'after booking: ' + (await state()));
+    must(await B.sb.rpc('cancel_booking', { p_booking: first }), 'the worker cancels');
+    expect((await state()) === 'open, 0 offers, none standing', 'after the worker cancelled: ' + (await state()));
+    const told = must(await A.sb.from('notifications').select('body,target').eq('event_key', `bk:${first}:cancelled`).maybeSingle());
+    expect(/open again/.test(told?.body) && told.target?.k === 'job', 'the client is not led back to the request: ' + JSON.stringify(told));
+    const second = await book('XAF 5,000');
+    must(await A.sb.rpc('cancel_booking', { p_booking: second, p_reopen: false }), 'the client cancels for good');
+    expect((await state()) === 'closed, 0 offers, none standing', 'after the client cancelled for good: ' + (await state()));
   });
 
   // ---- calls

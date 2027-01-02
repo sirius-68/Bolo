@@ -51,6 +51,8 @@ jobs:
           set -o pipefail
           mkdir -p ci-out
           npx tsc --noEmit > ci-out/tsc.log 2>&1; code=$?; echo "tsc exit=$code" >> ci-out/tsc.log; cat ci-out/tsc.log; exit $code
+      - name: People's words find the right kind of worker
+        run: node scripts/search-test.mjs
       - name: Bundle JS (Android)
         run: |
           set -o pipefail

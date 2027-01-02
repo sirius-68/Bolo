@@ -34,8 +34,10 @@ async function push(b: Booking, p: Location.LocationObject, force = false) {
   bump();
   await supabase.from('booking_locations').upsert({ booking_id: b.id, lat: c[1], lng: c[0], heading: p.coords.heading ?? null, accuracy: p.coords.accuracy ?? null, eta_min: eta });
 }
-/** Ask for location and start following my position for this booking. Returns the first arrival estimate (minutes) or null. */
+/** Ask for location and start following my position for this booking. Returns the first arrival estimate (minutes) or null.
+    Only for a job at the client's place: for any other kind nothing is asked and nothing is shared. */
 export async function startSharing(b: Booking, resume = false): Promise<number | null | false> {
+  if (b.mode !== 'place') return null;
   try {
     const perm = resume ? await Location.getForegroundPermissionsAsync() : await Location.requestForegroundPermissionsAsync();
     if (!perm.granted) {

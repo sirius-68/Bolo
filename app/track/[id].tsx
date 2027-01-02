@@ -8,8 +8,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { P, fname, nowT, pinOf } from '../../src/logic/core';
 import { useLive } from '../../src/logic/live';
-import { bk, confirmDone, trOther, wArrive, wDone, wStart } from '../../src/logic/work';
-import { money, whenText } from '../../src/g/data';
+import { bk, confirmDone, trOther, wArrive, wBegin, wDone, wStart } from '../../src/logic/work';
+import { money, whenText, whereText } from '../../src/g/data';
 import { openChat } from '../../src/g/nav';
 import { Gone } from '../../src/g/parts';
 import { RouteMap } from '../../src/g/RouteMap';
@@ -31,6 +31,8 @@ const STEPS: [string, string][] = [
   ['working', 'Working'],
   ['done', 'Done'],
 ];
+/** Online, or at the worker's shop: nobody travels to the client, so there is no trip to follow. */
+const STAY = STEPS.filter(([k]) => k !== 'onway');
 
 /** One soft ring growing out from behind the picture while the work is going on. */
 function Pulse({ children }: { children: React.ReactNode }) {
@@ -78,14 +80,17 @@ export default function Track() {
   const oid = trOther(b);
   const o = P(oid);
   const f = fname(o.name);
-  const idx = b.state === 'confirmed' ? STEPS.length : STEPS.findIndex((s) => s[0] === b.state);
+  const goes = (b.mode || 'place') === 'place';
+  const steps = goes ? STEPS : STAY;
+  const where = whereText(b);
+  const idx = b.state === 'confirmed' ? steps.length : steps.findIndex((s) => s[0] === b.state);
   const prog = b.state === 'booked' ? 0 : b.state === 'onway' ? Math.max(0.06, b.eta0 ? 1 - b.eta / b.eta0 : 0.1) : 1;
   // real places only: where the job is (shared when it was booked), or the client's own position on their phone
   const dest: [number, number] | null = b.dest || (W ? null : db.user.coord || null);
   const workerAt = b.state === 'onway' ? b.live || (W ? db.user.coord : P(b.worker).coord) || null : null;
   const fresh = b.liveAt ? Math.round((Date.now() - b.liveAt) / 1000) : null;
   const started = b.log.working || nowT();
-  const map = b.state === 'onway' && hasMapbox && (dest || workerAt);
+  const map = goes && b.state === 'onway' && hasMapbox && (dest || workerAt);
 
   const Hero = ({ icon, title, sub, red }: { icon: GIconName; title: string; sub: string; red?: boolean }) => (
     <View style={{ alignItems: 'center', paddingTop: red ? 18 : 26, paddingHorizontal: 24 }}>
@@ -139,9 +144,9 @@ export default function Track() {
   let act: React.ReactNode = null;
   if (b.state === 'booked')
     top = W ? (
-      <Hero icon="calendar" title={`${b.title} · ${whenText(b.when)}`} sub={tr('Tap the button when you leave, so {f} can follow you.', { f })} />
+      <Hero icon="calendar" title={`${b.title} · ${whenText(b.when)}`} sub={goes ? tr('Tap the button when you leave, so {f} can follow you.', { f }) : b.mode === 'shop' ? tr('{f} comes to you. Tap the button when you start.', { f }) : tr('Tap the button when you start, so {f} knows.', { f })} />
     ) : (
-      <Hero icon="calendar" title={tr('Booked for {when}', { when: whenText(b.when) })} sub={tr('{f} will let you know when leaving.', { f })} />
+      <Hero icon="calendar" title={tr('Booked for {when}', { when: whenText(b.when) })} sub={goes ? tr('{f} will let you know when leaving.', { f }) : b.mode === 'shop' ? tr('You go to {f}. Ask for the exact address by chat or call.', { f }) : tr('You work together online. {f} will let you know when starting.', { f })} />
     );
   else if (b.state === 'onway') {
     top = (
@@ -221,7 +226,9 @@ export default function Track() {
   const next: { title: string; run: () => Promise<any>; testID: string } | null = !W
     ? null
     : b.state === 'booked'
-      ? { title: tr('I’m leaving now'), run: () => wStart(b.id), testID: 'tk-start' }
+      ? goes
+        ? { title: tr('I’m leaving now'), run: () => wStart(b.id), testID: 'tk-start' }
+        : { title: tr('Start the job'), run: () => wBegin(b.id), testID: 'tk-begin' }
       : b.state === 'onway'
         ? { title: tr('I’ve arrived'), run: () => wArrive(b.id), testID: 'tk-arrive' }
         : b.state === 'working'
@@ -231,7 +238,7 @@ export default function Track() {
     [tr('Job'), b.title],
     [tr('When'), whenText(b.when)],
     [tr('Price'), /\d/.test(b.price) ? `${money(b.price)} · ${W ? tr('{f} pays you directly', { f }) : tr('you pay {f} directly', { f })}` : tr(b.price)],
-    [tr('Where'), tr(b.area || '')],
+    [tr('Where'), where],
   ] as [string, string][]).filter((x) => !!x[1]);
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
@@ -248,7 +255,7 @@ export default function Track() {
         ) : null}
         {top}
         <View style={{ flexDirection: 'row', gap: 6, marginHorizontal: 16, marginTop: 20 }}>
-          {STEPS.map(([key, name], j) => {
+          {steps.map(([key, name], j) => {
             const label = tr(name);
             const on = j <= idx;
             return (
@@ -301,7 +308,7 @@ export default function Track() {
               color="text"
               w={6}
               onPress={() =>
-                void Share.share({ message: tr('My getit job: {title}, {when}{x}. With {name}{x2}.', { title: b.title, when: whenText(b.when), x: b.area ? ', ' + b.area : '', name: o.name, x2: W ? tr(' (client)') : ` (${tr(o.role)})` }) }).catch(() => {})
+                void Share.share({ message: tr('My getit job: {title}, {when}{x}. With {name}{x2}.', { title: b.title, when: whenText(b.when), x: where ? ', ' + where : '', name: o.name, x2: W ? tr(' (client)') : ` (${tr(o.role)})` }) }).catch(() => {})
               }
             />
           </View>

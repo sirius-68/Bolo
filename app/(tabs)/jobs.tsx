@@ -63,7 +63,7 @@ export default function Jobs() {
   const sel = useSelect();
   const offerTaken = (id: string) => {
     const po = postById(id);
-    return !po || po.status === 'booked' || po.status === 'closed' || !!po.booked;
+    return !po || po.status === 'booked' || po.status === 'closed';
   };
   const shown: string[] = work
     ? tab === 'active'
@@ -174,7 +174,7 @@ export default function Jobs() {
             {head(tr('Offers you sent'))}
             {sent.map(({ id, o, po }) => {
               const c = P(po!.client || '');
-              const taken = po!.status === 'booked' || po!.status === 'closed' || !!po!.booked;
+              const taken = po!.status === 'booked' || po!.status === 'closed';
               return line(id, <Face name={c?.name || '?'} photo={c?.photo} size={48} />, po!.title || tr('Job'), po!.time, o.ask && !taken && o.state !== 'acc' ? tr('Can you do it for {price}? · tap to answer', { price: money(o.ask, curOf(po)) }) : tr('Your price {price} · {x}', { price: money(o.price), x: o.state === 'acc' ? 'accepted' : taken ? tr('someone else was chosen') : tr('waiting for {name}', { name: fname(c?.name || tr('the client')) }) }), o.state === 'acc' || (!!o.ask && !taken), () => router.push(`/wrequest/${id}` as any), !!o.ask && !taken && o.state !== 'acc', 'o:' + id);
             })}
           </>

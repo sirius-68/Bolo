@@ -123,9 +123,9 @@ jobs:
           fi
           supabase functions deploy --remote --yes
           if [ -n "$AI_KEY" ]; then
-            # one question to prove the key works; prints the service and the answer, never the key
+            # a few questions the word lists don't settle: prints each answer and the model behind it, never the key
             sleep 8
-            curl -sS -m 40 -X POST "https://$REF.supabase.co/functions/v1/understand" -H 'Content-Type: application/json' -d '{"text":"my tap dey leak for kitchen"}' | head -c 300; echo
+            node scripts/ai-check.mjs "https://$REF.supabase.co"
           fi
           if [ -n "$FCM_SERVICE_ACCOUNT" ]; then
             # tell the database where to send new notifications (retries while the new function starts)
@@ -245,9 +245,9 @@ jobs:
           fi
           supabase functions deploy --remote --yes
           if [ -n "$AI_KEY" ]; then
-            # one question to prove the key works; prints the service and the answer, never the key
+            # a few questions the word lists don't settle: prints each answer and the model behind it, never the key
             sleep 8
-            curl -sS -m 40 -X POST "https://$REF.supabase.co/functions/v1/understand" -H 'Content-Type: application/json' -d '{"text":"my tap dey leak for kitchen"}' | head -c 300; echo
+            node scripts/ai-check.mjs "https://$REF.supabase.co"
           fi
           if [ -n "$FCM_SERVICE_ACCOUNT" ]; then
             # tell the database where to send new notifications (retries while the new function starts)

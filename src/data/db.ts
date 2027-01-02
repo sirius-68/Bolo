@@ -73,7 +73,6 @@ export type Post = {
   biz?: number | string | null;
   mine?: number;
   as?: 'regular' | 'business';
-  booked?: string;
   photos?: string[];
   offerList?: Offer[];
   status?: 'open' | 'booked' | 'closed';
@@ -162,6 +161,8 @@ export type Notif = {
   /** how many events this one line stands for (missed calls from the same person) */
   count?: number;
 };
+/** Where a job happens. */
+export type Where = 'place' | 'shop' | 'online';
 export type Booking = {
   id: string;
   worker: string;
@@ -177,6 +178,9 @@ export type Booking = {
   as?: 'regular' | 'business';
   reviewed?: number;
   amt?: number;
+  /** where the work happens: the worker comes to the client (the only kind with a trip and a map), the client goes
+      to the worker's shop, or online. Its steps, its place and the shared position follow from it. */
+  mode: Where;
   /** the service the job is for ("House wiring"), when it named one */
   service?: string;
   /** the request it came from */

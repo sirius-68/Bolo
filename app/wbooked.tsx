@@ -4,7 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useLive } from '../src/logic/live';
 import { P, fname } from '../src/logic/core';
 import { bk } from '../src/logic/work';
-import { money, whenText } from '../src/g/data';
+import { money, whenText, whereText } from '../src/g/data';
 import { openChat } from '../src/g/nav';
 import { Details, Moment } from '../src/g/parts';
 import { goHome } from '../src/g/touch';
@@ -33,7 +33,7 @@ export default function WBooked() {
           rows={[
             [tr('What'), job.title],
             [tr('When'), whenText(job.when)],
-            [tr('Where'), job.area || tr('Agree the place by chat or call')],
+            [tr('Where'), whereText(job) || tr('Agree the place by chat or call')],
             [tr('Price'), /\d/.test(job.price) ? tr('{price} · {f} pays you directly', { price: money(job.price), f }) : job.price],
           ]}
         />

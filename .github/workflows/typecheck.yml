@@ -31,6 +31,8 @@ jobs:
         run: |
           node scripts/check-lang.mjs
           node scripts/build-legal.mjs /tmp/legal --draft
+      - name: People's words find the right kind of worker
+        run: node scripts/search-test.mjs
       - name: Publish log and type definitions
         if: always()
         run: |

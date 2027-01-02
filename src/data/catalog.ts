@@ -109,47 +109,6 @@ CATS.forEach(([c]) => {
     ];
 });
 
-/** Words that suggest a category when someone writes a job. */
-export const CAT_KW: Record<string, string[]> = {
-  Plumber: ['sink', 'tap', 'faucet', 'pipe', 'leak', 'drip', 'toilet', 'shower', 'drain', 'water heater', 'plumb', 'bathroom', 'blocked', 'tank', 'borehole'],
-  Electrician: ['socket', 'light', 'bulb', 'wire', 'wiring', 'power', 'electric', 'switch', 'fan', 'solar', 'generator', 'inverter', 'fuse', 'meter', 'cable'],
-  Cleaner: ['clean', 'wash', 'laundry', 'dust', 'mop', 'tidy', 'maid', 'house help', 'sweep', 'ironing', 'compound'],
-  Mechanic: ['car', 'engine', 'brake', 'tyre', 'tire', 'mechanic', 'oil change', 'vehicle', 'motor', 'won’t start', "won't start", 'gearbox', 'clutch', 'okada', 'bike'],
-  Delivery: ['deliver', 'pick up', 'pickup', 'parcel', 'package', 'courier', 'groceries', 'errand', 'drop off', 'bring'],
-  Developer: ['website', 'web site', 'mobile app', 'web app', 'developer', 'software', 'programm', 'coding', 'wordpress', 'e-commerce', 'ecommerce', 'react', 'flutter', 'database'],
-  Designer: ['logo', 'flyer', 'poster', 'graphic', 'branding', 'design', 'video edit', 'photograph', 'banner', 'ui/ux', 'illustrat'],
-  Teacher: ['tutor', 'lesson', 'teacher', 'classes', 'maths', 'math ', 'physics', 'chemistry', 'gce', 'exam prep', 'homework'],
-  Accountant: ['accounting', 'bookkeep', 'accountant', 'tax', 'audit', 'payroll', 'financial statement'],
-  Sales: ['sales', 'marketing', 'social media', 'promoter', 'promote', 'ambassador', 'telesales'],
-  Driver: ['driver', 'chauffeur', 'drive my', 'school run', 'taxi'],
-  Cook: ['cook', 'chef', 'catering', 'caterer', 'meals', 'small chops', 'party food'],
-  Nurse: ['nurse', 'caregiver', 'patient', 'injection', 'home care'],
-  Security: ['guard', 'security', 'watchman', 'night watch'],
-  Hairdresser: ['hair', 'braid', 'barber', 'makeup', 'make-up', 'nails', 'wig'],
-  Tailor: ['tailor', 'sew', 'dress', 'kaba', 'uniform', 'alteration'],
-  Builder: ['mason', 'build', 'tiles', 'tiling', 'paint', 'carpent', 'weld', 'roof', 'plaster', 'handyman'],
-  Admin: ['secretary', 'receptionist', 'data entry', 'assistant', 'typing', 'office'],
-  Writer: ['writer', 'article', 'content', 'translat', 'proofread', 'transcri'],
-  Events: ['event', 'dj', 'decoration', 'mc ', 'wedding'],
-  Nanny: ['nanny', 'babysit', 'house help', 'housemaid', 'elderly'],
-  Farmer: ['farm', 'poultry', 'garden', 'landscap', 'pig'],
-  Engineer: ['engineer', 'autocad', 'survey', 'structural'],
-  Coach: ['coach', 'trainer', 'fitness', 'gym', 'dance'],
-};
-export function detectCat(t: string): string | null {
-  t = (t || '').toLowerCase();
-  let best: string | null = null;
-  let sc = 0;
-  for (const [c, ks] of Object.entries(CAT_KW)) {
-    const s = ks.reduce((a, k) => a + (new RegExp('\\b' + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(t) ? 1 : 0), 0);
-    if (s > sc) {
-      sc = s;
-      best = c;
-    }
-  }
-  return best;
-}
-
 export const AREAS: [string, string, string, string, [string, string, string?][]][] = [
   ['IT & Software', 'cat-dev', 'Developer', 'Developers, IT support, data', [['Web development', 'dev web'], ['Mobile app development', 'dev mobile'], ['Software engineering', 'dev cloud'], ['Frontend development', 'dev web'], ['Backend development', 'dev cloud'], ['Data analysis', 'data'], ['Data science / AI', 'dev data'], ['DevOps & cloud', 'cloud'], ['Cybersecurity', 'cloud net'], ['IT support & networking', 'net'], ['Computer & phone repair', 'net'], ['Software testing / QA', 'dev'], ['Database administration', 'dev']]],
   ['Design & Creative', 'cat-design', 'Designer', 'Graphics, video, photos, UI', [['Graphic design', 'design'], ['UI/UX design', 'design'], ['Logo & branding', 'design'], ['Video editing', 'video'], ['Photography', 'video'], ['Videography', 'video'], ['Animation & motion', 'design video'], ['Illustration', 'design'], ['Interior design', 'design']]],
