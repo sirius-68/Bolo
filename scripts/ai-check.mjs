@@ -6,7 +6,7 @@ const ASK = [
   ['the kitchen bench needs resurfacing', ['Builder']],
   ['our cold room stopped cooling the meat', ['Electrician']],
   ['mes sols en marbre ont perdu leur éclat', ['Cleaner', 'Builder']],
-  ['quelqu’un pour tenir la caisse de mon magasin samedi', ['Sales', 'Accountant', 'Admin']],
+  ['faire briller l’argenterie de ma grand-tante', ['Cleaner']],
   ['my child refuses to eat when I am at work, I need somebody with him', ['Nanny']],
   ['water dey pass for my ceiling when rain fall', ['Builder', 'Plumber']],
   ['tell me a joke', [null]],

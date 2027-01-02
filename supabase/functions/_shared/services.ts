@@ -96,7 +96,7 @@ export const SERVICE_LIST: Record<string, [string, string][]> = {
     ['Mobile app', 'app=4, mobile app=8, appli=6, application=3, application mobile=9, android=4, ios=4, play store=7, app store=7, phone app=8, iphone app=9, telephone application=8, build app=7, creer application=8, developper application=9'],
     ['Fix or update a site or app', 'fix website=9, fix site=8, fix app=8, repair website=9, update website=9, update site=8, update app=8, website down=9, site down=8, shop down=6, online shop down=10, website slow=9, site slow=8, bug*=4, app crash*=8, reparer site=8, refaire site=8, refonte site=9, mise jour site=9, mettre jour site=9, modifier site=8, site lent=8, site marche=7, site bug*=9, maintenance site=8'],
     ['Online payments', 'online payment*=8, payment*=3, accept payment*=7, checkout=4, paiement*=3, paiement* ligne=8, paiement* site=8, payment* website=9, payment* site=8, momo=4, mobile money=6, stripe=7, paypal=6, orange money=5'],
-    ['Business software', 'inventory=5, stock=3, gestion stock=8, stock management=7, point sale=7, pos=4, caisse=3, logiciel caisse=9, logiciel gestion=9, dashboard=5, database=5, base donnee=7, crm=7, erp=7, management system=7, booking system=7, systeme reservation=7, business software=8'],
+    ['Business software', 'inventory=5, stock=3, gestion stock=8, stock management=7, point sale=7, pos=4, caisse=2, caisse enregistreuse=7, logiciel caisse=9, logiciel gestion=9, dashboard=5, database=5, base donnee=7, crm=7, erp=7, management system=7, booking system=7, systeme reservation=7, business software=8'],
     ['Hosting and domain', 'hosting=5, hebergement site=8, hebergement web=8, domain=5, domain name=8, nom domaine=8, dns=7, server=4, serveur web=7, professional email=7, business email=7, email pro*=6, adresse mail=5'],
     ['Automation and AI', 'automat*=4, bot=5, chatbot*=7, ai=3, script=4, scrap*=3, intelligence artificielle=8, artificial intelligence=8, automatiser=6, chat gpt=6, chatgpt=7'],
   ],
@@ -137,7 +137,7 @@ export const SERVICE_LIST: Record<string, [string, string][]> = {
     ['Social media management', 'social media=6, reseau* sociaux=7, community manager=9, manage facebook=8, manage instagram=8, manage page=7, facebook page=8, instagram page=8, page facebook=8, page instagram=8, facebook=3, instagram=3, tiktok=3, follower*=5, gerer reseau*=8, gestion reseau*=8'],
     ['Online adverts', 'advert*=6, ads=6, google ad=9, facebook ad=9, publicite*=6, pub=4, campaign*=4, campagne*=4, sponsor*=5, boost=4, seo=4, referencement=6'],
     ['Field promotion', 'hand out=4, hand out flyer=10, distribu* flyer=10, flyer* distribu*=10, distribu* prospectus=10, distribu* tract=10, give out flyer=10, street promotion=8, hostess*=4, hotesse*=5, door door=6, porte porte=7, promoter*=6'],
-    ['Sales agent', 'sales agent=9, sales rep*=9, sell product*=7, agent commercial=9, telesales=8, find customer*=7, find client*=7, trouver client*=7, prospect*=5, vendre produit*=8, commission=3'],
+    ['Sales agent', 'sales agent=9, cashier*=7, caissier*=7, tenir caisse=8, shop assistant=7, keep shop=6, tenir boutique=7, tenir magasin=7, sales rep*=9, sell product*=7, agent commercial=9, telesales=8, find customer*=7, find client*=7, trouver client*=7, prospect*=5, vendre produit*=8, commission=3'],
     ['Customer service', 'customer service=9, customer support=9, service client*=9, call cent*=8, answer call*=7, answer customer*=8, repondre client*=8, repondre telephone=8, standardiste=8'],
   ],
   Admin: [
