@@ -44,6 +44,8 @@ export type Post = {
   /** a request: the service under the skill it is for, and whether the getit agent handles it */
   service?: string;
   agent?: string;
+  /** the currency its offers are in ("EUR"; none on older ones: FCFA) */
+  cur?: string;
   /** changed after it was posted */
   edited?: number;
   id: string;
@@ -315,11 +317,12 @@ export type MyBiz = {
   remoteId?: string;
 };
 export type SkillEntry = { si: number; n: string; a: string; c: string | null; x: Record<string, any>; xo: Record<string, string[]>; lv: string; custom?: number; desc?: string };
-/** `ask`: the getit agent asked whether this amount (the client's budget, in FCFA) works; waiting for my answer. */
+/** `ask`: the getit agent asked whether this amount (the client's budget, in the request's currency) works; waiting for my answer. */
 export type MyOffer = { price: string; when: string; state: 'sent' | 'acc'; app?: number; stage?: string; cv?: CvFile | null; ask?: number };
 /** `service`: what the rated job was for (when it named one). Only ratings of someone's WORK are kept here. */
 export type Review = { stars: number; tags: string[]; text: string; name: string; photo: Pic; time: string; service?: string; what?: string };
-export type Service = { id: string; skill: string; price: number | string; unit: string; where: string; desc: string; pub: boolean; boost: number; draft?: boolean };
+/** `cur`: the currency of the starting price (none on older ones: FCFA) */
+export type Service = { id: string; skill: string; price: number | string; cur?: string; unit: string; where: string; desc: string; pub: boolean; boost: number; draft?: boolean };
 
 /* ------------------------------ catalogue only: no sample people, posts or chats ------------------------------ */
 export function makeDb() {

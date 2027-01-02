@@ -23,6 +23,9 @@ import { goBack, tap } from '../../src/g/touch';
 import { GIcon } from '../../src/g/icons';
 import { Face, Round, T } from '../../src/g/ui';
 import { GOOD, RED, Theme, ft, useG } from '../../src/g/theme';
+import { said, tr } from '../../src/logic/lang';
+import { money } from '../../src/logic/money';
+import { topicText, whenText } from '../../src/logic/when';
 
 type Row = { m: Msg; i: number; grp: boolean; seen?: string };
 const ON_RED = 'rgba(255, 255, 255, 0.85)';
@@ -51,7 +54,7 @@ export default function Chat() {
       if (tm) clearInterval(tm);
     };
   }, [th?.cid]);
-  if (!th || !p?.name) return <Gone title="This chat isn’t here any more" text="It may have been deleted." />;
+  if (!th || !p?.name) return <Gone title={tr('This chat isn’t here any more')} text={tr('It may have been deleted.')} />;
   const grp = false;
   const msgs = th.msgs;
   const rows: Row[] = msgs.map((m, i) => ({ m, i, grp: !m.d && !m.sys && !!msgs[i + 1] && msgs[i + 1].f === m.f && !msgs[i + 1].sys && !msgs[i + 1].d })).reverse();
@@ -63,7 +66,7 @@ export default function Chat() {
     const today = at && new Date().toDateString() === at.toDateString();
     // in a group: how many of the others have opened the chat since
     const n = others.filter((o: any) => +new Date(o.last_read_at) >= (mineLast.m.ts0 || 0)).length;
-    mineLast.seen = others.length > 1 ? (n >= others.length ? 'Seen by everyone' : `Seen by ${n}`) : at && today ? `Seen ${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}` : 'Seen';
+    mineLast.seen = others.length > 1 ? (n >= others.length ? tr('Seen by everyone') : tr('Seen by {n}', { n })) : at && today ? tr('Seen {padStart}:{padStart2}', { padStart: String(at.getHours()).padStart(2, '0'), padStart2: String(at.getMinutes()).padStart(2, '0') }) : tr('Seen');
   }
   const typers = typingIn(th.cid);
   const typer = typers.length;
@@ -74,7 +77,7 @@ export default function Chat() {
     iAmTyping(th.cid, v);
   };
   const hiring = hiringIn(id);
-  const quick = hiring ? ['When can you come?', 'What’s your price?', 'Send me a quote', 'Thanks!'] : ['I can come tomorrow', 'On my way', 'Thanks!'];
+  const quick = hiring ? [tr('When can you come?'), tr('What’s your price?'), tr('Send me a quote'), tr('Thanks!')] : [tr('I can come tomorrow'), tr('On my way'), tr('Thanks!')];
   const send = () => {
     const v = text.trim();
     if (!v) return;
@@ -83,20 +86,20 @@ export default function Chat() {
     // if it couldn't even be queued (no connection before the chat existed), give the words back
     void sendText(id, v).then((ok) => !ok && setText((cur) => cur || v));
   };
-  const job = th.job;
+  const job = th.job ? topicText(th.job) : undefined;
   const viewJob = () => {
     const po = db.POSTS.find((x) => x.mine && (x.offerList || []).some((o) => o.by === id)) || db.POSTS.find((x) => x.client === id && db.myOffers[x.id]);
     const b = db.BOOKINGS.find((x) => (x.worker === id || x.client === id) && x.state !== 'confirmed');
     if (b) router.push(`/track/${b.id}` as any);
     else if (po) openRequestOf(po.id);
-    else toast(job || 'No active job');
+    else toast(job || tr('No active job'));
   };
-  const line = typer ? (!grp ? 'typing…' : typer > 1 ? `${typer} people are typing…` : `${fname(P(typers[0])?.name || 'Someone')} is typing…`) : grp ? `${(th.members || []).length + 1} members` : online ? 'Online now' : status ? status[0].toUpperCase() + status.slice(1) : p.biz ? 'Business' : p.role || '';
+  const line = typer ? (!grp ? tr('typing…') : typer > 1 ? tr('{typer} people are typing…', { typer }) : tr('{name} is typing…', { name: fname(P(typers[0])?.name || tr('Someone')) })) : grp ? tr('{x} members', { x: (th.members || []).length + 1 }) : online ? tr('Online now') : status ? status[0].toUpperCase() + status.slice(1) : p.biz ? tr('Business') : p.role || '';
   return (
     <KeyAvoid style={{ flex: 1, backgroundColor: t.bg }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: ins.top + 12, paddingBottom: 12, paddingLeft: 8, paddingRight: 12, borderBottomWidth: 1, borderBottomColor: t.line }}>
-        <Round icon="back" label="Back" onPress={goBack} plain bg="transparent" testID="chat-back" />
-        <Pressable accessibilityRole="button" accessibilityLabel={grp ? 'Group info' : `${p.name}’s profile`} onPress={() => router.push(`/profile/${id}` as any)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 }}>
+        <Round icon="back" label={tr('Back')} onPress={goBack} plain bg="transparent" testID="chat-back" />
+        <Pressable accessibilityRole="button" accessibilityLabel={grp ? tr('Group info') : tr('{name}’s profile', { name: p.name })} onPress={() => router.push(`/profile/${id}` as any)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 }}>
           <Face name={p.name} photo={p.photo} size={40} />
           <View style={{ flex: 1, minWidth: 0 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
@@ -113,8 +116,8 @@ export default function Chat() {
             </View>
           </View>
         </Pressable>
-        {!grp && callsAvailable() ? <Round icon="phone" label={`Call ${fname(p.name)}`} onPress={() => startCall(id, 'voice')} testID="chat-call" /> : null}
-        <Round icon="dots" label="Chat options" onPress={() => openChatMenu(id)} plain bg="transparent" testID="chat-menu" />
+        {!grp && callsAvailable() ? <Round icon="phone" label={tr('Call {name}', { name: fname(p.name) })} onPress={() => startCall(id, 'voice')} testID="chat-call" /> : null}
+        <Round icon="dots" label={tr('Chat options')} onPress={() => openChatMenu(id)} plain bg="transparent" testID="chat-menu" />
       </View>
       {job ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 16, marginTop: 12, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 18, backgroundColor: t.card, borderWidth: 1, borderColor: t.line }}>
@@ -126,13 +129,11 @@ export default function Chat() {
               {job}
             </T>
             <T s={12} c={t.muted} lines={1}>
-              {hiring ? `With ${fname(p.name)}` : `For ${fname(p.name)}`}
+              {hiring ? tr('With {name}', { name: fname(p.name) }) : tr('For {name}', { name: fname(p.name) })}
             </T>
           </View>
-          <Pressable testID="chat-job" accessibilityRole="button" accessibilityLabel="View the job" onPress={() => (tap(), viewJob())} style={({ pressed }) => ({ height: 40, paddingHorizontal: 14, borderRadius: 20, backgroundColor: RED, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.9 : 1 })}>
-            <T s={13} w={8} c="#ffffff">
-              View
-            </T>
+          <Pressable testID="chat-job" accessibilityRole="button" accessibilityLabel={tr('View the job')} onPress={() => (tap(), viewJob())} style={({ pressed }) => ({ height: 40, paddingHorizontal: 14, borderRadius: 20, backgroundColor: RED, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.9 : 1 })}>
+            <T s={13} w={8} c="#ffffff">{tr('View')}</T>
           </Pressable>
         </View>
       ) : null}
@@ -146,7 +147,7 @@ export default function Chat() {
           keyboardDismissMode="interactive"
           ListHeaderComponent={
             typer ? (
-              <View testID="chat-typing" accessibilityLabel="Typing" style={{ alignSelf: 'flex-start', flexDirection: 'row', gap: 5, marginTop: 8, paddingHorizontal: 14, paddingVertical: 13, borderRadius: 20, borderBottomLeftRadius: 6, backgroundColor: t.card2 }}>
+              <View testID="chat-typing" accessibilityLabel={tr('Typing')} style={{ alignSelf: 'flex-start', flexDirection: 'row', gap: 5, marginTop: 8, paddingHorizontal: 14, paddingVertical: 13, borderRadius: 20, borderBottomLeftRadius: 6, backgroundColor: t.card2 }}>
                 {[0, 1, 2].map((d) => (
                   <View key={d} style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: t.muted, opacity: 0.45 + d * 0.25 }} />
                 ))}
@@ -159,18 +160,14 @@ export default function Chat() {
       ) : (
         <View testID="chat-empty" style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, padding: 24 }}>
           <Face name={p.name} photo={p.photo} size={72} />
-          <T s={15} lh={1.5} c={t.muted} center style={{ maxWidth: 260 }}>
-            Say hello to {fname(p.name)}. Ask about the price, or when they can come.
-          </T>
+          <T s={15} lh={1.5} c={t.muted} center style={{ maxWidth: 260 }}>{tr('Say hello to {name}. Ask about the price, or when they can come.', { name: fname(p.name) })}</T>
         </View>
       )}
       {/* quick replies, then the message box */}
       <ScrollView horizontal keyboardShouldPersistTaps="always" showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 8, paddingBottom: 8, alignItems: 'center' }}>
         {!grp && !hiring ? (
           <Pressable testID="chat-quote" accessibilityRole="button" onPress={() => (tap(), openOffer({ chat: id }))} style={{ height: 36, paddingHorizontal: 14, borderRadius: 18, backgroundColor: RED, justifyContent: 'center' }}>
-            <T s={13} w={8} c="#ffffff">
-              Send a quote
-            </T>
+            <T s={13} w={8} c="#ffffff">{tr('Send a quote')}</T>
           </Pressable>
         ) : null}
         {quick.map((q) => (
@@ -182,22 +179,22 @@ export default function Chat() {
         ))}
       </ScrollView>
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingHorizontal: 12, paddingTop: 4, paddingBottom: (kbOpen ? 0 : ins.bottom) + 12 }}>
-        <Pressable testID="chat-attach" accessibilityRole="button" accessibilityLabel="Add a photo, a file or a place" onPress={() => (tap(), openAttach(id))} style={{ width: 48, height: 48, borderRadius: 24, borderWidth: 1, borderColor: t.line, backgroundColor: t.card, alignItems: 'center', justifyContent: 'center' }}>
+        <Pressable testID="chat-attach" accessibilityRole="button" accessibilityLabel={tr('Add a photo, a file or a place')} onPress={() => (tap(), openAttach(id))} style={{ width: 48, height: 48, borderRadius: 24, borderWidth: 1, borderColor: t.line, backgroundColor: t.card, alignItems: 'center', justifyContent: 'center' }}>
           <GIcon name="plus" size={22} color={t.text} />
         </Pressable>
         <TextInput
           value={text}
           onChangeText={onType}
-          placeholder="Message"
+          placeholder={tr('Message')}
           placeholderTextColor={t.muted}
           selectionColor={RED}
           multiline
           maxFontSizeMultiplier={1.3}
           style={[ft(15, 5, t.text), { flex: 1, minHeight: 48, maxHeight: 120, paddingHorizontal: 18, paddingTop: 13, paddingBottom: 13, borderRadius: 24, borderWidth: 1, borderColor: t.line, backgroundColor: t.card2 }]}
-          accessibilityLabel="Message"
+          accessibilityLabel={tr('Message')}
           testID="chat-input"
         />
-        <Pressable testID="chat-send" accessibilityRole="button" accessibilityLabel="Send" accessibilityState={{ disabled: !text.trim() }} onPress={() => (tap(), send())} style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: RED, alignItems: 'center', justifyContent: 'center', opacity: text.trim() ? 1 : 0.4 }}>
+        <Pressable testID="chat-send" accessibilityRole="button" accessibilityLabel={tr('Send')} accessibilityState={{ disabled: !text.trim() }} onPress={() => (tap(), send())} style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: RED, alignItems: 'center', justifyContent: 'center', opacity: text.trim() ? 1 : 0.4 }}>
           <GIcon name="send" size={20} color="#ffffff" sw={2.2} />
         </Pressable>
       </View>
@@ -211,7 +208,7 @@ function Bubble({ id, r, t }: { id: string; r: Row; t: Theme }) {
   if (m.d)
     return (
       <T s={12} w={7} c={t.muted} center style={{ marginVertical: 10 }}>
-        {m.d}
+        {tr(m.d)}
       </T>
     );
   if (m.sys)
@@ -219,7 +216,7 @@ function Bubble({ id, r, t }: { id: string; r: Row; t: Theme }) {
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'center', marginVertical: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14, backgroundColor: t.card2 }}>
         {m.call ? <GIcon name="phone" size={13} color={m.missed ? t.accent : t.muted} /> : null}
         <T s={12} w={7} c={m.missed ? t.accent : t.muted} center>
-          {m.sys}
+          {said(m.sys)}
         </T>
       </View>
     );
@@ -247,7 +244,7 @@ function Bubble({ id, r, t }: { id: string; r: Row; t: Theme }) {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: t.tabOn }}>
           <GIcon name="jobs" size={16} color={t.accent} />
           <T s={12} w={8} c={t.accent}>
-            {me ? (m.wk === 'them' ? 'Your price offer' : 'Your quote') : (m.wk === 'me' ? 'Price offer from ' : 'Quote from ') + fname(p.name)}
+            {me ? (m.wk === 'them' ? tr('Your price offer') : tr('Your quote')) : (m.wk === 'me' ? tr('Price offer from ') : tr('Quote from ')) + fname(p.name)}
           </T>
         </View>
         <View style={{ padding: 14, gap: 4 }}>
@@ -255,45 +252,39 @@ function Bubble({ id, r, t }: { id: string; r: Row; t: Theme }) {
             {m.job}
           </T>
           <T s={24} w={8} ls={-0.5}>
-            {m.price}
+            {money(m.price)}
           </T>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 }}>
             <GIcon name="clock" size={14} color={t.muted} />
             <T s={13} c={t.muted}>
-              {[m.when, m.dur].filter(Boolean).join(' · ')}
+              {[whenText(m.when), tr(m.dur || '')].filter(Boolean).join(' · ')}
             </T>
           </View>
           {m.state ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 }}>
               <GIcon name={m.state === 'acc' ? 'check' : 'x'} size={16} color={m.state === 'acc' ? GOOD : t.muted} sw={2.4} />
               <T s={13} w={7} c={m.state === 'acc' ? GOOD : t.muted}>
-                {m.state === 'acc' ? 'Accepted. The job is booked' : 'Declined'}
+                {m.state === 'acc' ? tr('Accepted. The job is booked') : tr('Declined')}
               </T>
             </View>
           ) : !me ? (
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
               <Pressable testID="offer-accept" accessibilityRole="button" onPress={() => (tap(), answerOffer(id, i, 'acc'))} style={{ flex: 1, height: 44, borderRadius: 22, backgroundColor: RED, alignItems: 'center', justifyContent: 'center' }}>
-                <T s={14} w={8} c="#ffffff">
-                  Accept
-                </T>
+                <T s={14} w={8} c="#ffffff">{tr('Accept')}</T>
               </Pressable>
               <Pressable testID="offer-decline" accessibilityRole="button" onPress={() => (tap(), answerOffer(id, i, 'dec'))} style={{ flex: 1, height: 44, borderRadius: 22, borderWidth: 1, borderColor: t.line, alignItems: 'center', justifyContent: 'center' }}>
-                <T s={14} w={7}>
-                  Decline
-                </T>
+                <T s={14} w={7}>{tr('Decline')}</T>
               </Pressable>
             </View>
           ) : (
-            <T s={13} c={t.muted} style={{ marginTop: 6 }}>
-              Waiting for {fname(p.name)} to answer
-            </T>
+            <T s={13} c={t.muted} style={{ marginTop: 6 }}>{tr('Waiting for {name} to answer', { name: fname(p.name) })}</T>
           )}
         </View>
       </View>
     );
   } else if (m.k === 'file')
     body = (
-      <Pressable accessibilityRole="button" accessibilityLabel={`Open ${m.name}`} onPress={() => (m.src ? Linking.openURL(m.src).catch(() => toast('Couldn’t open the file')) : toast('The file is still uploading'))} style={[{ width: 260, paddingHorizontal: 12, paddingVertical: 10, backgroundColor: bg }, corner]}>
+      <Pressable accessibilityRole="button" accessibilityLabel={tr('Open {name}', { name: m.name })} onPress={() => (m.src ? Linking.openURL(m.src).catch(() => toast(tr('Couldn’t open the file'))) : toast(tr('The file is still uploading')))} style={[{ width: 260, paddingHorizontal: 12, paddingVertical: 10, backgroundColor: bg }, corner]}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: me ? 'rgba(255, 255, 255, 0.2)' : t.card, alignItems: 'center', justifyContent: 'center' }}>
             <T s={10} w={8} c={fg}>
@@ -317,7 +308,7 @@ function Bubble({ id, r, t }: { id: string; r: Row; t: Theme }) {
     body = (
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={playing ? 'Playing voice message' : 'Play voice message'}
+        accessibilityLabel={playing ? tr('Playing voice message') : tr('Play voice message')}
         onPress={() => {
           setPlaying(true);
           const [mm, ss] = (m.dur || '0:03').split(':').map(Number);
@@ -344,24 +335,22 @@ function Bubble({ id, r, t }: { id: string; r: Row; t: Theme }) {
   else if (m.k === 'img') {
     own = true;
     body = (
-      <Pressable onPress={() => openPhoto(m.src!)} accessibilityRole="imagebutton" accessibilityLabel="Open photo">
+      <Pressable onPress={() => openPhoto(m.src!)} accessibilityRole="imagebutton" accessibilityLabel={tr('Open photo')}>
         <Image source={{ uri: String(m.src).replace(/^uri:/, '') }} style={{ width: 228, height: 228, borderRadius: 20, backgroundColor: t.card2 }} contentFit="cover" />
       </Pressable>
     );
   } else if (m.k === 'loc')
     body = (
-      <Pressable accessibilityRole="button" accessibilityLabel="Open this place in maps" onPress={() => (m.lat != null ? Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${m.lat},${m.lng}`).catch(() => {}) : toast('No exact position was shared'))} style={[{ width: 248, paddingHorizontal: 12, paddingVertical: 10, backgroundColor: bg }, corner]}>
+      <Pressable accessibilityRole="button" accessibilityLabel={tr('Open this place in maps')} onPress={() => (m.lat != null ? Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${m.lat},${m.lng}`).catch(() => {}) : toast(tr('No exact position was shared')))} style={[{ width: 248, paddingHorizontal: 12, paddingVertical: 10, backgroundColor: bg }, corner]}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: me ? 'rgba(255, 255, 255, 0.2)' : t.card, alignItems: 'center', justifyContent: 'center' }}>
             <GIcon name="pin" size={20} color={fg} />
           </View>
           <View style={{ flex: 1, minWidth: 0 }}>
             <T s={14} w={7} c={fg} lines={2}>
-              {m.t || 'My position'}
+              {m.t || tr('My position')}
             </T>
-            <T s={12} c={soft}>
-              Open in maps
-            </T>
+            <T s={12} c={soft}>{tr('Open in maps')}</T>
           </View>
         </View>
         {stamp}
@@ -371,9 +360,7 @@ function Bubble({ id, r, t }: { id: string; r: Row; t: Theme }) {
     body = (
       <View style={[{ maxWidth: '78%', paddingHorizontal: 14, paddingVertical: 10, backgroundColor: bg }, corner]}>
         {m.fw ? (
-          <T s={11} c={soft} style={{ marginBottom: 2 }}>
-            Forwarded
-          </T>
+          <T s={11} c={soft} style={{ marginBottom: 2 }}>{tr('Forwarded')}</T>
         ) : null}
         <T s={15} c={fg} style={{ flexShrink: 1 }}>
           {m.t}
@@ -395,9 +382,7 @@ function Bubble({ id, r, t }: { id: string; r: Row; t: Theme }) {
       {m.st === 'failed' ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4, paddingHorizontal: 4 }}>
           <GIcon name="warn" size={13} color={t.accent} />
-          <T s={12} w={7} c={t.accent}>
-            Not sent. Tap to try again
-          </T>
+          <T s={12} w={7} c={t.accent}>{tr('Not sent. Tap to try again')}</T>
         </View>
       ) : me && r.seen ? (
         <T testID="msg-seen" s={11} w={7} c={t.muted} style={{ marginTop: 3, paddingHorizontal: 4 }}>

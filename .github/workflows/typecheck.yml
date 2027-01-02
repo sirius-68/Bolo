@@ -27,6 +27,10 @@ jobs:
         run: |
           mkdir -p ci-out
           npx tsc --noEmit > ci-out/tsc.log 2>&1; code=$?; echo "tsc exit=$code" >> ci-out/tsc.log; cat ci-out/tsc.log; echo $code > ci-out/code
+      - name: Every text has its French, and the legal pages build
+        run: |
+          node scripts/check-lang.mjs
+          node scripts/build-legal.mjs /tmp/legal --draft
       - name: Publish log and type definitions
         if: always()
         run: |

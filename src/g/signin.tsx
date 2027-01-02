@@ -3,15 +3,17 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { db } from '../data/db';
-import { COUNTRIES, Country, countryByIso, deviceCountry, flag } from '../data/countries';
+import { COUNTRIES, Country, countryByIso, deviceCountry, flag, countryName } from '../data/countries';
 import { authCaps, loadAuthCaps } from './auth';
 import { startApp } from '../logic/account';
+import { legalReady, openLegal } from '../logic/legal';
 import { bump, useLive } from '../logic/live';
 import { sendLoginCode, verifyLoginCode } from '../logic/remote';
 import { tap } from './touch';
 import { markStarted, mode, setMode } from './data';
 import { RED, ft, useG } from './theme';
 import { Big, Input, Label, Link, T, gsheet } from './ui';
+import { tr } from '../logic/lang';
 
 export type SignInFor = {
   /** "Sign in to call Emmanuel" */
@@ -19,6 +21,8 @@ export type SignInFor = {
   sub?: string;
   /** the worker's last step: their number is how clients reach them */
   work?: boolean;
+  /** no "Welcome to getit" at the end: the next screen says it */
+  hush?: boolean;
   /** what to do once signed in */
   then?: () => void;
 };
@@ -30,7 +34,7 @@ export function openSignIn(o: SignInFor = {}) {
 /** Run something that needs an account: at once when signed in, otherwise after signing in. `what` finishes "Sign in to …". */
 export function withAccount(what: string, run: () => void) {
   if (db.loggedIn) return run();
-  openSignIn({ title: `Sign in to ${what}`, then: run });
+  openSignIn({ title: tr('Sign in to {what}', { what }), then: run });
 }
 
 const emailOk = (v: string) => /^\S+@\S+\.\S+$/.test(v.trim());
@@ -96,7 +100,7 @@ function SignInSheet({ o }: { o: SignInFor }) {
     const was = mode();
     db.user.contact = db.user.contact || contact;
     if (how === 'phone' && !db.PR.ct.phone) db.PR.ct.phone = contact;
-    startApp(!!db.user.name);
+    startApp(!!db.user.name, o.hush);
     setMode(o.work ? 'work' : was);
     setBusy(false);
     if (!db.user.name) return setStep('name');
@@ -122,13 +126,11 @@ function SignInSheet({ o }: { o: SignInFor }) {
 
   if (step === 'country') {
     const q = cq.trim().toLowerCase();
-    const list = COUNTRIES.filter((k) => !q || k.name.toLowerCase().includes(q) || k.dial.startsWith(q.replace(/^\+/, ''))).slice(0, 40);
+    const list = COUNTRIES.filter((k) => !q || countryName(k.iso).toLowerCase().includes(q) || k.name.toLowerCase().includes(q) || k.dial.startsWith(q.replace(/^\+/, ''))).slice(0, 40);
     return (
       <View>
-        <T s={24} w={8} ls={-0.5}>
-          Your country
-        </T>
-        <Input testID="signin-country-search" value={cq} onChangeText={setCq} placeholder="Search" autoFocus autoCorrect={false} style={{ marginTop: 14 }} />
+        <T s={24} w={8} ls={-0.5}>{tr('Your country')}</T>
+        <Input testID="signin-country-search" value={cq} onChangeText={setCq} placeholder={tr('Search')} autoFocus autoCorrect={false} style={{ marginTop: 14 }} />
         <View style={{ marginTop: 6 }}>
           {list.map((k) => (
             <Pressable
@@ -143,7 +145,7 @@ function SignInSheet({ o }: { o: SignInFor }) {
             >
               <Text style={ft(20, 5, t.text)}>{flag(k.iso)}</Text>
               <T s={15} w={7} lines={1} style={{ flex: 1 }}>
-                {k.name}
+                {countryName(k.iso)}
               </T>
               <T s={15} c={t.muted}>
                 +{k.dial}
@@ -157,31 +159,25 @@ function SignInSheet({ o }: { o: SignInFor }) {
   if (step === 'name')
     return (
       <View>
-        <T s={24} w={8} lh={1.2} ls={-0.5}>
-          What’s your first name?
-        </T>
-        <T s={14} lh={1.5} c={t.muted} style={{ marginTop: 6, marginBottom: 18 }}>
-          It’s what {o.work ? 'clients' : 'workers'} see when you call or write.
-        </T>
-        <Label>Your first name</Label>
-        <Input testID="signin-name" value={name} onChangeText={setName} placeholder="For example: Paul" autoFocus autoCapitalize="words" maxLength={40} returnKeyType="done" onSubmitEditing={saveName} />
-        <Big testID="signin-name-continue" title="Continue" disabled={name.trim().length < 2} onPress={saveName} style={{ marginTop: 18 }} />
+        <T s={24} w={8} lh={1.2} ls={-0.5}>{tr('What’s your first name?')}</T>
+        <T s={14} lh={1.5} c={t.muted} style={{ marginTop: 6, marginBottom: 18 }}>{tr('It’s what {workers} see when you call or write.', { workers: o.work ? 'clients' : 'workers' })}</T>
+        <Label>{tr('Your first name')}</Label>
+        <Input testID="signin-name" value={name} onChangeText={setName} placeholder={tr('For example: Paul')} autoFocus autoCapitalize="words" maxLength={40} returnKeyType="done" onSubmitEditing={saveName} />
+        <Big testID="signin-name-continue" title={tr('Continue')} quiet={name.trim().length < 2} onPress={saveName} style={{ marginTop: 18 }} />
       </View>
     );
 
   if (step === 'code')
     return (
       <View>
-        <T s={24} w={8} lh={1.2} ls={-0.5}>
-          Enter the code
-        </T>
+        <T s={24} w={8} lh={1.2} ls={-0.5}>{tr('Enter the code')}</T>
         <T s={14} lh={1.5} c={t.muted} style={{ marginTop: 6, marginBottom: 18 }}>
-          We sent it by {how === 'phone' ? 'SMS' : 'email'} to {contact}.{' '}
+          {how === 'phone' ? tr('We sent it by SMS to {contact}.', { contact }) : tr('We sent it by email to {contact}.', { contact })}{' '}
           <Text accessibilityRole="button" onPress={() => (setErr(''), setStep('contact'))} style={ft(14, 7, t.accent, 1.5)}>
-            {how === 'phone' ? 'Change number' : 'Change email'}
+            {how === 'phone' ? tr('Change number') : tr('Change email')}
           </Text>
         </T>
-        <Pressable accessibilityLabel="Code, 6 digits" onPress={() => codeRef.current?.focus()} style={{ flexDirection: 'row', gap: 8 }}>
+        <Pressable accessibilityLabel={tr('Code, 6 digits')} onPress={() => codeRef.current?.focus()} style={{ flexDirection: 'row', gap: 8 }}>
           {[0, 1, 2, 3, 4, 5].map((i) => (
             <View key={i} style={{ flex: 1, height: 58, borderRadius: 14, backgroundColor: t.card2, borderWidth: 2, borderColor: i === code.length ? RED : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
               <Text maxFontSizeMultiplier={1} style={ft(24, 8, t.text, 1.2)}>
@@ -210,46 +206,50 @@ function SignInSheet({ o }: { o: SignInFor }) {
         />
         {error}
         <T s={13} c={t.muted} style={{ marginTop: 14 }}>
-          {busy ? 'Checking…' : 'It can take a minute to arrive.'}
+          {busy ? tr('Checking…') : tr('It can take a minute to arrive.')}
         </T>
-        <Big testID="signin-check" title="Continue" loading={busy} disabled={code.length < 6} onPress={() => void check(code)} style={{ marginTop: 18 }} />
-        <Link title={again > 0 ? `Send a new code in ${again} s` : 'Send a new code'} color={again > 0 ? t.muted : t.accent} onPress={() => again <= 0 && void send()} style={{ marginTop: 6 }} />
+        <Big testID="signin-check" title={tr('Continue')} loading={busy} quiet={code.length < 6} onPress={() => void check(code)} style={{ marginTop: 18 }} />
+        <Link title={again > 0 ? tr('Send a new code in {again} s', { again }) : tr('Send a new code')} color={again > 0 ? t.muted : t.accent} onPress={() => again <= 0 && void send()} style={{ marginTop: 6 }} />
       </View>
     );
 
   return (
     <View>
       <T s={24} w={8} lh={1.2} ls={-0.5}>
-        {o.title || (o.work ? (how === 'phone' ? 'Last step: your number' : 'Last step: your email') : 'Welcome back')}
+        {o.title || (o.work ? (how === 'phone' ? tr('Last step: your number') : tr('Last step: your email')) : tr('Welcome back'))}
       </T>
       <T s={14} lh={1.5} c={t.muted} style={{ marginTop: 6, marginBottom: 18 }}>
-        {o.sub || (o.work ? (how === 'phone' ? 'Clients will call or message you on this number. We send you a code to check it.' : 'It keeps your profile yours. We email you a code to check it. Clients call and message you inside getit.') : o.title ? (how === 'phone' ? 'Just your number, once. No password, no forms.' : 'Just your email, once. No password, no forms.') : how === 'phone' ? 'Enter your number and we’ll text you a code.' : 'Enter your email and we’ll send you a code.')}
+        {o.sub || (o.work ? (how === 'phone' ? tr('Clients will call or message you on this number. We send you a code to check it.') : tr('It keeps your profile yours. We email you a code to check it. Clients call and message you inside getit.')) : o.title ? (how === 'phone' ? tr('Just your number, once. No password, no forms.') : tr('Just your email, once. No password, no forms.')) : how === 'phone' ? tr('Enter your number and we’ll text you a code.') : tr('Enter your email and we’ll send you a code.'))}
       </T>
       {how === 'phone' ? (
         <>
-          <Label>Phone number</Label>
+          <Label>{tr('Phone number')}</Label>
           <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Pressable testID="signin-cc" accessibilityRole="button" accessibilityLabel={`Country code ${ctry.name} +${ctry.dial}. Change`} onPress={chooseCountry} style={{ height: 52, paddingHorizontal: 14, borderRadius: 16, borderWidth: 1, borderColor: t.line, backgroundColor: t.card2, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Pressable testID="signin-cc" accessibilityRole="button" accessibilityLabel={tr('Country code {name} +{dial}. Change', { name: countryName(ctry.iso), dial: ctry.dial })} onPress={chooseCountry} style={{ height: 52, paddingHorizontal: 14, borderRadius: 16, borderWidth: 1, borderColor: t.line, backgroundColor: t.card2, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Text style={ft(17, 5, t.text)}>{flag(ctry.iso)}</Text>
               <Text maxFontSizeMultiplier={1.2} style={ft(16, 7, t.text)}>
                 +{ctry.dial}
               </Text>
             </Pressable>
-            <Input testID="signin-phone" value={phone} onChangeText={(v) => (setPhone(v.replace(/[^\d ]/g, '')), setErr(''))} placeholder={ctry.iso === 'CM' ? '6XX XX XX XX' : 'Phone number'} keyboardType="phone-pad" maxLength={16} returnKeyType="done" onSubmitEditing={send} style={{ flex: 1 }} />
+            <Input testID="signin-phone" value={phone} onChangeText={(v) => (setPhone(v.replace(/[^\d ]/g, '')), setErr(''))} placeholder={ctry.iso === 'CM' ? '6XX XX XX XX' : tr('Phone number')} keyboardType="phone-pad" maxLength={16} returnKeyType="done" onSubmitEditing={send} style={{ flex: 1 }} />
           </View>
         </>
       ) : (
         <>
-          <Label>Email</Label>
-          <Input testID="signin-email" value={email} onChangeText={(v) => (setEmail(v), setErr(''))} placeholder="you@example.com" keyboardType="email-address" autoCapitalize="none" autoCorrect={false} maxLength={120} returnKeyType="done" onSubmitEditing={send} />
+          <Label>{tr('Email')}</Label>
+          <Input testID="signin-email" value={email} onChangeText={(v) => (setEmail(v), setErr(''))} placeholder={tr('you@example.com')} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} maxLength={120} returnKeyType="done" onSubmitEditing={send} />
         </>
       )}
       {error}
-      <Big testID="signin-send" title="Send me a code" loading={busy} disabled={!ok} onPress={send} style={{ marginTop: 18 }} />
-      {authCaps.phone ? <Link testID="signin-switch" title={how === 'phone' ? 'Use my email instead' : 'Use my phone number instead'} color={t.text} onPress={() => (setErr(''), setHow(how === 'phone' ? 'email' : 'phone'))} style={{ marginTop: 6 }} /> : null}
-      <T s={12} lh={1.5} c={t.muted} center style={{ marginTop: 14 }}>
-        No password to remember. By continuing you confirm you’re 18 or older and accept the getit terms.
-      </T>
+      <Big testID="signin-send" title={tr('Send me a code')} loading={busy} quiet={!ok} onPress={send} style={{ marginTop: 18 }} />
+      {authCaps.phone ? <Link testID="signin-switch" title={how === 'phone' ? tr('Use my email instead') : tr('Use my phone number instead')} color={t.text} onPress={() => (setErr(''), setHow(how === 'phone' ? 'email' : 'phone'))} style={{ marginTop: 6 }} /> : null}
+      <T s={12} lh={1.5} c={t.muted} center style={{ marginTop: 14 }}>{tr('No password to remember. By continuing you confirm you’re 18 or older and accept the getit terms.')}</T>
+      {legalReady ? (
+        <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 18 }}>
+          <Link testID="signin-terms" title={tr('Terms of use')} h={40} onPress={() => openLegal('terms')} />
+          <Link testID="signin-privacy" title={tr('Privacy')} h={40} onPress={() => openLegal('privacy')} />
+        </View>
+      ) : null}
     </View>
   );
 }

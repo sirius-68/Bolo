@@ -8,15 +8,7 @@ import { ft, useG } from '../src/g/theme';
 import { BigButton, Link, Round, Screen, T } from '../src/g/ui';
 import { tap } from '../src/g/touch';
 import { SR, canListen } from '../src/g/speech';
-
-function phoneSpeaksFrench() {
-  try {
-    const L = require('expo-localization');
-    return String(L.getLocales?.()[0]?.languageCode || '').toLowerCase() === 'fr';
-  } catch {
-    return false;
-  }
-}
+import { isFr, tr } from '../src/logic/lang';
 
 type Phase = 'listening' | 'got' | 'finding' | 'quiet' | 'blocked';
 
@@ -27,7 +19,7 @@ export default function Listen() {
   const [phase, setPhase] = useState<Phase>('listening');
   const [heard, setHeard] = useState('');
   const [trade, setTrade] = useState('');
-  const [french, setFrench] = useState(phoneSpeaksFrench);
+  const [french, setFrench] = useState(isFr);
   const said = useRef('');
   const done = useRef(false);
   const live = useRef(true);
@@ -111,22 +103,22 @@ export default function Listen() {
     } else if (phase === 'quiet') void start();
     else if (phase === 'blocked') void Linking.openSettings().catch(() => {});
   };
-  const title = phase === 'listening' ? 'Listening…' : phase === 'got' ? 'Got it' : phase === 'finding' ? `Finding ${plural(trade)} near you…` : phase === 'quiet' ? 'Didn’t catch that' : 'Microphone is off';
+  const title = phase === 'listening' ? tr('Listening…') : phase === 'got' ? tr('Got it') : phase === 'finding' ? tr('Finding {plural} near you…', { plural: plural(trade) }) : phase === 'quiet' ? tr('Didn’t catch that') : tr('Microphone is off');
   const sub =
     phase === 'listening'
-      ? 'Say what you need, in your own words'
+      ? tr('Say what you need, in your own words')
       : phase === 'got'
-        ? 'One moment'
+        ? tr('One moment')
         : phase === 'finding'
-          ? 'Checking who is free'
+          ? tr('Checking who is free')
           : phase === 'quiet'
-            ? 'Tap the button and try again'
-            : 'Allow the microphone for getit in your phone’s settings, or type instead';
+            ? tr('Tap the button and try again')
+            : tr('Allow the microphone for getit in your phone’s settings, or type instead');
   const busy = phase === 'listening';
   return (
     <Screen style={{ paddingHorizontal: 20, paddingBottom: 32 + ins.bottom }}>
       <View style={{ flexDirection: 'row' }}>
-        <Round testID="listen-close" icon="x" label="Close" onPress={() => (router.canGoBack() ? router.back() : router.replace('/find' as any))} />
+        <Round testID="listen-close" icon="x" label={tr('Close')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/find' as any))} />
       </View>
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
         <T s={24} w={8} ls={-0.5} center>
@@ -135,7 +127,7 @@ export default function Listen() {
         <T s={14} c={t.muted} center style={{ marginTop: 6, marginBottom: 14, minHeight: 21, maxWidth: 300 }}>
           {sub}
         </T>
-        <BigButton testID="listen-big" label={busy ? 'Stop and show workers' : phase === 'blocked' ? 'Open settings' : 'Try again'} size={320} period={1800} peak={0.4} still={!busy} onPress={press} />
+        <BigButton testID="listen-big" label={busy ? tr('Stop and show workers') : phase === 'blocked' ? tr('Open settings') : tr('Try again')} size={320} period={1800} peak={0.4} still={!busy} onPress={press} />
         <View style={{ minHeight: 100, marginTop: 14, alignItems: 'center', gap: 6, paddingHorizontal: 8 }}>
           {heard ? (
             <T s={20} w={7} lh={1.35} ls={0} center lines={3}>
@@ -152,7 +144,7 @@ export default function Listen() {
           {busy || phase === 'quiet' ? (
             <Link
               testID="listen-lang"
-              title={french ? 'Speak in English instead' : 'Parler en français'}
+              title={french ? tr('Speak in English instead') : tr('Parler en français')}
               color={t.muted}
               w={6}
               h={36}
@@ -171,9 +163,7 @@ export default function Listen() {
       </View>
       <Pressable testID="listen-type" accessibilityRole="button" onPress={() => (tap(), type())} style={({ pressed }) => [{ alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 8, height: 48, paddingHorizontal: 20, borderRadius: 24, borderWidth: 1, borderColor: t.line, backgroundColor: t.card, opacity: pressed ? 0.8 : 1 }]}>
         <GIcon name="keyboard" size={20} color={t.text} />
-        <Text maxFontSizeMultiplier={1.2} style={ft(15, 7, t.text)}>
-          Type instead
-        </Text>
+        <Text maxFontSizeMultiplier={1.2} style={ft(15, 7, t.text)}>{tr('Type instead')}</Text>
       </Pressable>
     </Screen>
   );

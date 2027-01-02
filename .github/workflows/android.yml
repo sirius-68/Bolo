@@ -139,9 +139,17 @@ jobs:
           if [ -n "$A" ]; then cp "$A" phone/bolo.apk; else cp "$U" phone/bolo.apk; fi
           cp out/bolo-${{ github.run_number }}.apk phone/bolo-universal.apk
           mkdir -p rel
-          cp phone/bolo.apk rel/bolo-${{ github.run_number }}-phone.apk
-          cp out/bolo-${{ github.run_number }}.apk rel/bolo-${{ github.run_number }}-universal.apk
+          cp phone/bolo.apk rel/getit-${{ github.run_number }}-phone.apk
+          cp out/bolo-${{ github.run_number }}.apk rel/getit-${{ github.run_number }}-universal.apk
           ls -la out phone rel | tee -a ci-out/apk.txt
+      # Google Play takes a bundle (.aab), not an APK. Made on manual runs only; signed in the next job.
+      - name: Bundle for Google Play
+        if: env.FULL == 'true'
+        run: |
+          set -o pipefail
+          (cd android && ./gradlew bundleRelease --no-daemon -PreactNativeArchitectures=armeabi-v7a,arm64-v8a,x86_64) 2>&1 | tee -a ci-out/gradle-bundle.log
+          mkdir -p play && cp android/app/build/outputs/bundle/release/app-release.aab play/getit-${{ github.run_number }}.aab
+          ls -la play | tee -a ci-out/apk.txt
       - name: Check the libraries calls and the map need are in, and note the size
         run: |
           # Unused call add-ons are left out and libraries are compressed to make the download small:
@@ -160,6 +168,13 @@ jobs:
           for p in RECORD_AUDIO CAMERA POST_NOTIFICATIONS MODIFY_AUDIO_SETTINGS USE_FULL_SCREEN_INTENT; do
             grep -q "android.permission.$p'" ci-out/permissions.txt || { echo "::error::The app has lost the $p permission"; exit 1; }
           done
+          # …and for nothing Google Play would question: getit never records the screen or draws over other apps
+          for p in FOREGROUND_SERVICE_MEDIA_PROJECTION SYSTEM_ALERT_WINDOW READ_MEDIA_IMAGES READ_MEDIA_VIDEO ACCESS_BACKGROUND_LOCATION READ_PHONE_STATE; do
+            ! grep -q "android.permission.$p'" ci-out/permissions.txt || { echo "::error::The app asks for $p, which it doesn't use"; exit 1; }
+          done
+          # every build has a higher number than the one before, or phones and Google Play refuse the update
+          "$BT/aapt" dump badging phone/bolo.apk | head -1 | tee -a ci-out/apk.txt
+          "$BT/aapt" dump badging phone/bolo.apk | head -1 | grep -q "versionCode='${{ github.run_number }}'" || { echo "::error::The version number did not rise"; exit 1; }
           # the phone's own ringing for calls: its three parts, the server address it declines through, and the ringtone
           "$BT/aapt" dump xmltree phone/bolo.apk AndroidManifest.xml > ci-out/manifest.txt
           for part in call.BoloMessagingService call.IncomingCallActivity call.CallActionReceiver bolo.api bolo.key; do
@@ -175,6 +190,7 @@ jobs:
             out/*.apk
             phone/*.apk
             rel/*.apk
+            play/*.aab
             android/app/debug.keystore
           retention-days: 3
       - name: Publish logs
@@ -215,10 +231,17 @@ jobs:
             exit 0
           fi
           bash scripts/sign-apk.sh android/app/debug.keystore out/*.apk phone/*.apk rel/*.apk
+          if ls play/*.aab > /dev/null 2>&1; then bash scripts/sign-aab.sh play/*.aab; echo "BUNDLE_OK=1" >> "$GITHUB_ENV"; fi
       - uses: actions/upload-artifact@v4
         with:
           name: bolo-apk
           path: out/*.apk
+      # the file to upload in the Play Console (only when it carries getit's own key: Play refuses the debug key)
+      - uses: actions/upload-artifact@v4
+        if: env.BUNDLE_OK == '1'
+        with:
+          name: getit-google-play
+          path: play/*.aab
       - name: Publish build to the "latest-build" pre-release
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
@@ -256,7 +279,7 @@ jobs:
           name: getit 1.0 (build ${{ github.run_number }})
           files: rel/*.apk
           body: |
-            **Install on Android:** open this page in Chrome on your phone (signed in to GitHub), tap **bolo-${{ github.run_number }}-phone.apk** under Assets, then **Open → Install**.
+            **Install on Android:** open this page in Chrome on your phone (signed in to GitHub), tap **getit-${{ github.run_number }}-phone.apk** under Assets, then **Open → Install**.
             Use the **universal** file only if the phone version says "App not installed".
 
   qa:

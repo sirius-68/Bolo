@@ -10,6 +10,9 @@ import { P, isW, thread, nowT, fname, first, mySkill, cityLabel, THREADS, ORDER,
 import { friendly } from './remote';
 import { R, SAVE_KIND, convFor, deleteNotifRows, markRead, markReviewed, refreshBooking, refreshChats, refreshPosts, sendMessage, setNotifRead, uploadChatFile, uuid, rawMessage, retryMessage } from './server';
 import { startSharing, stopSharing } from './tracking';
+import { said, tr } from './lang';
+import { whenText } from './when';
+import { curOf, keep, money, myCountry, myCur } from './money';
 
 const fail = (e: any) => toast(friendly(e));
 const inboxNow = (): 'W' | 'C' => (isW() ? 'W' : 'C');
@@ -30,13 +33,13 @@ async function saveRemote(list: SaveList, id: string, on: boolean) {
 }
 export function toggleSave(id: string) {
   const on = toggle(db.saved, id);
-  toast(on ? `${P(id).name} saved` : 'Removed from saved');
+  toast(on ? tr('{name} saved', { name: P(id).name }) : tr('Removed from saved'));
   bump();
   void saveRemote('saved', id, on);
 }
 export function follow(id: string) {
   const on = toggle(db.followed, id);
-  toast(on ? `Following ${P(id).name}` : `Unfollowed ${P(id).name}`);
+  toast(tr(on ? 'Following {name}' : 'Unfollowed {name}', { name: P(id).name }));
   const p = db.P[id];
   if (p) p.followers = Math.max(0, (p.followers || 0) + (on ? 1 : -1));
   bump();
@@ -62,7 +65,7 @@ export function sendHireRequest(id: string, job: string, price: string, whenKey:
   add(db.hired, id); // shows as "Requested" until they answer
   bump();
   sendMessage(id, inboxNow(), 'offer', '', { job, price, when, dur: 'Hire request', ...(service ? { service } : {}), worker: 'recipient', area: [db.PR.area.home, cityLabel()].filter(Boolean).join(', '), ...myPlace() })
-    .then(() => toast(`Request sent to ${P(id).name}`))
+    .then(() => toast(tr('Request sent to {name}', { name: P(id).name })))
     .catch((e) => {
       db.hired = db.hired.filter((x) => x !== id);
       bump();
@@ -136,13 +139,14 @@ export async function uploadPostPhotos(photos: string[], quiet = false): Promise
       if (error) throw error;
       out.push('uri:' + supabase.storage.from('job-photos').getPublicUrl(path).data.publicUrl);
     } catch {
-      if (!quiet) toast('A photo couldn’t be uploaded and was left out');
+      if (!quiet) toast(tr('A photo couldn’t be uploaded and was left out'));
     }
   }
   return out;
 }
 export function postJob(f: JobForm): Post {
   const w = isW();
+  const cur = myCur();
   const b = f.budget.replace(/[^\d]/g, '');
   const biz = w ? null : curBiz();
   const job: Post = {
@@ -153,7 +157,7 @@ export function postJob(f: JobForm): Post {
     cat: f.cat,
     title: f.title.trim(),
     text: f.text.trim(),
-    budget: b ? `XAF ${(+b).toLocaleString('en-US')}${f.neg ? ' · negotiable' : ''}${!w ? ' / month' : ''}` : w ? 'Open to offers' : 'Salary negotiable',
+    budget: b ? `${keep(+b, cur)}${f.neg ? ' · negotiable' : ''}${!w ? ' / month' : ''}` : w ? 'Open to offers' : 'Salary negotiable',
     when: f.when === 'Flexible' ? 'Flexible' : dayText(f.when, f.time),
     area: f.area,
     type: f.type,
@@ -168,6 +172,7 @@ export function postJob(f: JobForm): Post {
     status: 'open',
     ...(f.service ? { service: f.service } : {}),
     ...(f.agent ? { agent: '1' } : {}),
+    cur,
     coord: f.at === undefined ? (/remote|online/i.test(f.area) ? undefined : db.user.coord || undefined) : f.at || undefined,
   };
   db.POSTS.unshift(job);
@@ -175,7 +180,7 @@ export function postJob(f: JobForm): Post {
   bump();
   (async () => {
     try {
-      if (!w && !biz?.remoteId) throw new Error('Your business page is still saving. Try again in a moment.');
+      if (!w && !biz?.remoteId) throw new Error(tr('Your business page is still saving. Try again in a moment.'));
       const photos = await uploadPostPhotos(job.photos || []);
       const { data, error } = await supabase
         .from('posts')
@@ -190,7 +195,7 @@ export function postJob(f: JobForm): Post {
           urgent: !!job.urgent,
           budget_num: +b || 0,
           photos: photos.map((p) => p.replace(/^uri:/, '')),
-          data: { budget: job.budget, when: job.when, type: job.type, openings: job.openings, ...(f.service ? { service: f.service } : {}), ...(f.agent ? { agent: '1', tz: -new Date().getTimezoneOffset() } : {}) },
+          data: { budget: job.budget, cur, country: myCountry(), when: job.when, type: job.type, openings: job.openings, ...(f.service ? { service: f.service } : {}), ...(f.agent ? { agent: '1', tz: -new Date().getTimezoneOffset() } : {}) },
           location: jobPoint(f),
         })
         .select('id')
@@ -214,15 +219,16 @@ export function postJob(f: JobForm): Post {
     `keepWhen`: leave the date as it was (the form shows it as "keep"). */
 export function updateJob(id: string, f: JobForm, keepWhen = false) {
   const po = db.POSTS.find((p) => p.id === id && p.mine && p.kind === 'request');
-  if (!po) return toast('This job can no longer be edited');
+  if (!po) return toast(tr('This job can no longer be edited'));
   const before = { ...po };
   const w = po.as !== 'business';
+  const cur = curOf(po); // offers already made are in it: it doesn't change
   const b = f.budget.replace(/[^\d]/g, '');
   Object.assign(po, {
     cat: f.cat,
     title: f.title.trim(),
     text: f.text.trim(),
-    budget: b ? `XAF ${(+b).toLocaleString('en-US')}${f.neg ? ' · negotiable' : ''}${!w ? ' / month' : ''}` : w ? 'Open to offers' : 'Salary negotiable',
+    budget: b ? `${keep(+b, cur)}${f.neg ? ' · negotiable' : ''}${!w ? ' / month' : ''}` : w ? 'Open to offers' : 'Salary negotiable',
     area: f.area,
     type: f.type,
     openings: w ? 1 : f.openings || 1,
@@ -239,11 +245,11 @@ export function updateJob(id: string, f: JobForm, keepWhen = false) {
     try {
       // edited seconds after posting: wait until the server has given the job its id
       for (let i = 0; i < 40 && po.id.startsWith('tmp_'); i++) await new Promise((r) => setTimeout(r, 500));
-      if (po.id.startsWith('tmp_')) throw new Error('This job is still being posted. Try again in a moment.');
+      if (po.id.startsWith('tmp_')) throw new Error(tr('This job is still being posted. Try again in a moment.'));
       const photos = await uploadPostPhotos(po.photos || []);
       const { error } = await supabase
         .from('posts')
-        .update({ title: po.title, body: po.text, cat: po.cat, area: po.area, urgent: !!po.urgent, budget_num: +b || 0, photos: photos.map((x) => x.replace(/^uri:/, '')), data: { budget: po.budget, when: po.when, type: po.type, openings: po.openings, edited: 1, ...(po.service ? { service: po.service } : {}), ...(po.agent ? { agent: po.agent, tz: -new Date().getTimezoneOffset() } : {}) }, ...(f.at !== undefined ? { location: jobPoint(f) } : {}) })
+        .update({ title: po.title, body: po.text, cat: po.cat, area: po.area, urgent: !!po.urgent, budget_num: +b || 0, photos: photos.map((x) => x.replace(/^uri:/, '')), data: { budget: po.budget, cur, when: po.when, type: po.type, openings: po.openings, edited: 1, ...(po.service ? { service: po.service } : {}), ...(po.agent ? { agent: po.agent, tz: -new Date().getTimezoneOffset() } : {}) }, ...(f.at !== undefined ? { location: jobPoint(f) } : {}) })
         .eq('id', po.id);
       if (error) throw error;
       po.photos = photos;
@@ -264,10 +270,10 @@ export function createPost(p: { kind: 'photo' | 'text' | 'avail'; text: string; 
   bump();
   (async () => {
     try {
-      if (biz && !biz.remoteId) throw new Error('Your business page is still saving. Try again in a moment.');
+      if (biz && !biz.remoteId) throw new Error(tr('Your business page is still saving. Try again in a moment.'));
       const photos = p.src ? await uploadPostPhotos([p.src], true) : [];
       // a photo that didn't go up is not saved as an empty tile
-      if (p.src && !photos.length) throw new Error('That photo couldn’t be uploaded. Check your connection and try again.');
+      if (p.src && !photos.length) throw new Error(tr('That photo couldn’t be uploaded. Check your connection and try again.'));
       // removed again while it was still going up: nothing to save
       if (GONE.has(po.id)) return;
       const { data, error } = await supabase
@@ -301,7 +307,7 @@ export function closeJob(id: string) {
   if (i < 0) return;
   CLOSED.add(id);
   const po = db.POSTS.splice(i, 1)[0];
-  toast('Job closed');
+  toast(tr('Job closed'));
   bump();
   supabase
     .from('posts')
@@ -324,7 +330,7 @@ const cvStored = (cv: CvFile | null) => (cv ? { name: cv.name, kb: cv.kb, src: c
 export function sendOffer(id: string, price: string, whenKey: string, msg: string, cv: CvFile | null) {
   delete db.HIDE['o:' + id]; // a new price for a request I had taken off my list shows again
   const po = postById(id)!;
-  const p = `XAF ${(+price).toLocaleString('en-US')}`;
+  const p = keep(+price, curOf(po));
   const when = dayText(whenKey);
   db.myOffers[id] = { price: p, when, state: 'sent', cv };
   bump();
@@ -336,10 +342,10 @@ export function sendOffer(id: string, price: string, whenKey: string, msg: strin
       return fail(error);
     }
     db.myOffers[id].id = data.id;
-    toast(`Offer sent to ${P(po.client!).name}`);
+    toast(tr('Offer sent to {name}', { name: P(po.client!).name }));
     // the conversation about this job, with the offer in it, so you can talk it through
     try {
-      await sendMessage(po.client!, 'W', 'text', `Hi! I sent an offer on “${po.title}”: ${p}, ${when}.${msg.trim() ? ' ' + msg.trim() : ''}`);
+      await sendMessage(po.client!, 'W', 'text', tr('Hi! I sent an offer on “{title}”: {p}, {when}.{x}', { title: po.title, p: money(p), when: whenText(when), x: msg.trim() ? ' ' + msg.trim() : '' }));
       if (cv?.uri) await sendFile(po.client!, cv.name, cv.kb * 1024, cv.uri, cv.mime);
     } catch {}
   })();
@@ -347,7 +353,7 @@ export function sendOffer(id: string, price: string, whenKey: string, msg: strin
 export function withdrawOffer(id: string) {
   const o = db.myOffers[id];
   delete db.myOffers[id];
-  toast('Offer withdrawn');
+  toast(tr('Offer withdrawn'));
   bump();
   if (o?.id) supabase.from('applications').update({ stage: 'withdrawn' }).eq('id', o.id).then(({ error }) => error && fail(error));
 }
@@ -355,7 +361,7 @@ export function withdrawOffer(id: string) {
 export function acceptOffer(jobId: string, i: number) {
   const po = postById(jobId)!;
   const o = po.offerList![i];
-  if (!o.id) return toast('Please wait a moment and try again');
+  if (!o.id) return toast(tr('Please wait a moment and try again'));
   po.booked = o.by;
   add(db.hired, o.by);
   bump();
@@ -367,7 +373,7 @@ export function acceptOffer(jobId: string, i: number) {
       bump();
       return fail(error);
     }
-    toast(`You hired ${P(o.by).name} for ${o.when}`);
+    toast(tr('You hired {name} for {when}', { name: P(o.by).name, when: whenText(o.when) }));
     await Promise.all([refreshBooking(data as string), refreshChats(), refreshPosts()]);
   })();
 }
@@ -413,28 +419,28 @@ export async function wStart(id: string) {
   const eta = await startSharing(b);
   if (eta === false) return;
   b.eta = b.eta0 = eta ?? 0;
-  if (await step(b, 'onway', eta ?? undefined)) toast(`${fname(P(b.client).name)} can follow you on the map`);
+  if (await step(b, 'onway', eta ?? undefined)) toast(tr('{name} can follow you on the map', { name: fname(P(b.client).name) }));
   else stopSharing();
 }
 export async function wArrive(id: string) {
   const b = bk(id)!;
   stopSharing();
   b.eta = 0;
-  if (await step(b, 'working')) toast('Job started, good luck!');
+  if (await step(b, 'working')) toast(tr('Job started, good luck!'));
 }
 export async function wDone(id: string) {
-  const b = bk(id)!;
-  if (await step(b, 'done')) toast(`${fname(P(b.client).name)} has been asked to confirm`);
+  // (no toast: the screen itself then says who we are waiting for)
+  await step(bk(id)!, 'done');
 }
 export function confirmDone(id: string) {
   const b = bk(id);
   if (!b || b.state !== 'done') return false;
-  step(b, 'confirmed').then((ok) => ok && toast(`Thanks! ${fname(P(b.worker).name)} has been told`));
+  step(b, 'confirmed').then((ok) => ok && toast(tr('Thanks! {name} has been told', { name: fname(P(b.worker).name) })));
   return true;
 }
 export function reportIssue(id: string) {
   const b = bk(id)!;
-  step(b, 'working').then((ok) => ok && toast(`We’ve told ${fname(P(b.worker).name)} something isn’t right`));
+  step(b, 'working').then((ok) => ok && toast(tr('We’ve told {name} something isn’t right', { name: fname(P(b.worker).name) })));
 }
 export async function cancelBooking(id: string) {
   const b = bk(id);
@@ -443,7 +449,7 @@ export async function cancelBooking(id: string) {
   if (await step(b, 'cancelled')) {
     db.BOOKINGS = db.BOOKINGS.filter((x) => x.id !== id);
     db.hired = db.hired.filter((x) => x !== b.worker);
-    toast('Booking cancelled');
+    toast(tr('Booking cancelled'));
     bump();
   }
 }
@@ -455,7 +461,7 @@ export function resumeSharing() {
 /** `service`: which of the worker's services the job was, said by the client when the job itself named none. */
 export function submitReview(target: string, bid: string | null, stars: number, tags: string[], text: string, service?: string | null) {
   const b = bid ? bk(bid) : null;
-  if (!b) return toast('You can review someone after a job with them is confirmed');
+  if (!b) return toast(tr('You can review someone after a job with them is confirmed'));
   // the list on a profile is about someone's work: a rating I give a client is not added to it
   if (b.worker === target) (db.REVIEWS[target] = db.REVIEWS[target] || []).unshift({ stars, tags, text, name: db.user.name || 'You', photo: db.user.avatar || 'img/me', time: 'now', service: b.service || service || undefined, what: b.title });
   if (!b.service && service && b.worker === target) b.service = service;
@@ -470,7 +476,8 @@ export function submitReview(target: string, bid: string | null, stars: number, 
       bump();
       return fail(error);
     }
-    toast(`Thanks! Your review of ${first(target)} is live`);
+    // after rating a worker, the next screen is the thank-you itself; a worker who rated a client goes on to "Job closed"
+    if (b.worker !== target) toast(tr('Thanks! Your review of {first} is live', { first: first(target) }));
   })();
 }
 
@@ -499,14 +506,14 @@ export async function sendText(id: string, t: string): Promise<boolean> {
     await sendMessage(id, inboxNow(), 'text', t);
     return true;
   } catch (e: any) {
-    if (e?.kept) toast('Not sent. Tap the message to try again');
+    if (e?.kept) toast(tr('Not sent. Tap the message to try again'));
     else fail(e);
     return !!e?.kept;
   }
 }
 export function retryText(id: string, mid: string) {
   const cid = THREADS()[id]?.cid;
-  if (cid) retryMessage(cid, mid).catch(() => toast('Still not sent. Check your connection and try again'));
+  if (cid) retryMessage(cid, mid).catch(() => toast(tr('Still not sent. Check your connection and try again')));
 }
 /** Opening a chat clears its message notification. */
 export function readChatNotif(id: string) {
@@ -531,9 +538,9 @@ export function answerOffer(id: string, i: number, st: 'acc' | 'dec') {
     }
     if (st === 'acc') {
       if (m.wk === 'them') add(db.hired, id);
-      toast(`Booked · ${m.job} · ${m.when}`);
+      toast(`${tr('Booked')} · ${m.job} · ${whenText(m.when)}`);
       if (data) await refreshBooking(data as string);
-    } else toast('Declined');
+    } else toast(tr('Declined'));
     bump();
   })();
 }
@@ -542,7 +549,7 @@ export function sendQuote(id: string, job: string, price: string, whenKey: strin
   const hiring = as ? as === 'client' : hiringIn(id);
   sendMessage(id, inboxNow(), 'offer', '', {
     job: job || 'Job',
-    price: `XAF ${(+price).toLocaleString('en-US')}`,
+    price: keep(+price, myCur()),
     when,
     // (what the price is for: the service, or the skill; never a number of years nobody gave)
     dur: hiring ? 'Price offered by you' : service || mySkill() || 'Price',
@@ -567,7 +574,7 @@ export function hiringIn(id: string) {
 export async function sendLocation(id: string) {
   const { locate } = require('./here');
   const c = (await locate(true)) as [number, number] | null;
-  const label = [db.PR.area.home, cityLabel()].filter(Boolean).join(' · ') || 'My location';
+  const label = [db.PR.area.home, cityLabel()].filter(Boolean).join(' · ') || tr('My location');
   sendMessage(id, inboxNow(), 'loc', `📍 ${label}`, c ? { lng: c[0], lat: c[1] } : {}).catch(fail);
 }
 export async function sendPhoto(id: string, uri: string) {
@@ -584,8 +591,8 @@ export async function sendFile(id: string, name: string, bytes: number, uri?: st
   const kb = bytes / 1024;
   const size = kb > 1024 ? (kb / 1024).toFixed(1) + ' MB' : Math.max(1, Math.round(kb)) + ' KB';
   try {
-    if (!uri) throw new Error('Pick the file again');
-    if (bytes > 20 * 1024 * 1024) throw new Error('Files up to 20 MB can be sent');
+    if (!uri) throw new Error(tr('Pick the file again'));
+    if (bytes > 20 * 1024 * 1024) throw new Error(tr('Files up to 20 MB can be sent'));
     const cid = await convFor(id, inboxNow());
     const ext = (name.split('.').pop() || 'bin').slice(0, 5).toLowerCase();
     const { path, url } = await uploadChatFile(cid, uri, ext, mime || 'application/octet-stream');
@@ -598,10 +605,10 @@ export function deleteMsg(id: string, i: number, all: boolean) {
   const th = thread(id);
   const m = th.msgs[i];
   if (all && m?.id) {
-    th.msgs[i] = { ...m, t: '🚫 You deleted this message', k: undefined };
+    th.msgs[i] = { ...m, t: tr('🚫 You deleted this message'), k: undefined };
     supabase.from('messages').update({ kind: 'deleted' }).eq('id', m.id).then(({ error }) => error && fail(error));
   } else th.msgs.splice(i, 1);
-  toast('Message deleted');
+  toast(tr('Message deleted'));
   bump();
 }
 export function deleteChat(id: string) {
@@ -614,7 +621,7 @@ export function deleteChat(id: string) {
   if (i >= 0) O.splice(i, 1);
   if (cid) db.HIDDEN[cid] = Date.now();
   bump();
-  undoBar('Chat deleted', () => {
+  undoBar(tr('Chat deleted'), () => {
     T[id] = keep;
     O.splice(i, 0, id);
     if (cid) delete db.HIDDEN[cid];
@@ -634,7 +641,7 @@ export function deleteChats(ids: string[]) {
     if (th.cid) db.HIDDEN[th.cid] = Date.now();
   });
   bump();
-  undoBar(kept.length === 1 ? 'Chat deleted' : `${kept.length} chats deleted`, () => {
+  undoBar(kept.length === 1 ? tr('Chat deleted') : tr('{length} chats deleted', { length: kept.length }), () => {
     [...kept].sort((a, b) => a.i - b.i).forEach(({ id, th, i }) => {
       T[id] = th;
       if (!O.includes(id)) O.splice(i < 0 ? O.length : Math.min(i, O.length), 0, id);
@@ -665,7 +672,7 @@ export function deleteNotifs(ids: string[]) {
   if (!hit.length) return;
   hit.forEach((n) => N.splice(N.indexOf(n), 1));
   bump();
-  toast(hit.length === 1 ? 'Update deleted' : `${hit.length} updates deleted`);
+  toast(hit.length === 1 ? tr('Update deleted') : tr('{length} updates deleted', { length: hit.length }));
   void deleteNotifRows(hit.map((n) => n.id));
 }
 /** Take finished jobs and answered offers off my own lists (see db.HIDE). */
@@ -681,21 +688,21 @@ export function muteChat(id: string, on: boolean) {
   if (th.cid) supabase.from('conversation_members').update({ muted: on }).eq('conversation_id', th.cid).eq('user_id', db.uid!).then(({ error }) => error && fail(error));
 }
 export function preview(th: { msgs: Msg[]; typing?: number }, inChat: boolean): [string, string, string] {
-  if (th.typing && !inChat) return ['typing', 'typing…', ''];
+  if (th.typing && !inChat) return ['typing', tr('typing…'), ''];
   let m: Msg | null = null;
   for (let i = th.msgs.length - 1; i >= 0; i--)
     if (!th.msgs[i].d) {
       m = th.msgs[i];
       break;
     }
-  if (!m) return ['', 'Say hello 👋', ''];
-  const me = m.f === 'me' ? 'You: ' : '';
-  if (m.sys) return ['', m.sys, 'check'];
-  if (m.k === 'voice') return ['', me + 'Voice message · ' + m.dur, 'mic'];
+  if (!m) return ['', tr('Say hello 👋'), ''];
+  const me = m.f === 'me' ? tr('You: ') : '';
+  if (m.sys) return ['', said(m.sys), 'check'];
+  if (m.k === 'voice') return ['', me + tr('Voice message · ') + m.dur, 'mic'];
   if (m.k === 'file') return ['', me + m.name, 'file'];
-  if (m.k === 'img') return ['', me + 'Photo', 'image'];
-  if (m.k === 'loc') return ['', me + 'Location', 'pin'];
-  if (m.k === 'offer') return ['', `${me}Quote: ${m.job} · ${m.price}`, 'money'];
+  if (m.k === 'img') return ['', me + tr('Photo'), 'image'];
+  if (m.k === 'loc') return ['', me + tr('Location'), 'pin'];
+  if (m.k === 'offer') return ['', tr('{me}Quote: {job} · {price}', { me, job: m.job, price: money(m.price) }), 'money'];
   return ['', me + m.t, ''];
 }
 
@@ -712,9 +719,9 @@ export const REPORT_REASONS: [string, string][] = [
 export async function report(targetType: string, targetId: string, reason: string, details = '') {
   const id = targetType === 'profile' ? R(targetId) || targetId : targetId;
   const { error } = await supabase.from('reports').insert({ target_type: targetType, target_id: id, reason, details: details.trim() || null });
-  if (error && /duplicate|unique/i.test(error.message)) return toast('You already reported this. Our team is on it');
+  if (error && /duplicate|unique/i.test(error.message)) return toast(tr('You already reported this. Our team is on it'));
   if (error) return fail(error);
-  toast('Thanks. Our team will check it');
+  toast(tr('Thanks. Our team will check it'));
 }
 /** Block someone: their posts disappear and they can't message you or comment on your posts. */
 export function blockPerson(id: string) {
@@ -724,7 +731,7 @@ export function blockPerson(id: string) {
   setBlocked(id, true);
   db.POSTS = db.POSTS.filter((p) => p.by !== id && p.client !== id);
   db.followed = db.followed.filter((x) => x !== id);
-  toast(`${P(id)?.name || 'They'} won’t be able to contact you`);
+  toast(tr('{x} won’t be able to contact you', { x: P(id)?.name || tr('They') }));
   bump();
   (async () => {
     const { error } = await supabase.from('blocks').insert({ blocked_id: uid });

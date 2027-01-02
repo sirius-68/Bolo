@@ -5,6 +5,7 @@ import { P } from '../logic/core';
 import { openThread } from '../logic/work';
 import { withAccount } from './signin';
 import { fname } from '../logic/core';
+import { tr } from '../logic/lang';
 
 /** The chat with someone (made on the spot when it is the first message). Needs an account. */
 export function openChat(id: string) {
@@ -13,7 +14,7 @@ export function openChat(id: string) {
     router.push(`/chat/${id}` as any);
   };
   if (db.loggedIn) go();
-  else withAccount(`message ${fname(P(id)?.name || 'them')}`, go);
+  else withAccount(tr('message {name}', { name: fname(P(id)?.name || 'them') }), go);
 }
 /** A booked job, step by step. */
 export const openJob = (bookingId: string) => router.push(`/track/${bookingId}` as any);

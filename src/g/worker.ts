@@ -5,6 +5,8 @@ import { CATS, SKILLS } from '../data/catalog';
 import { bump } from '../logic/live';
 import { cityLabel } from '../logic/core';
 import { markStarted, setMode, titleOf, tradeFor, understand } from './data';
+import { tr } from '../logic/lang';
+import { distText } from '../logic/money';
 
 export type Way = 'go' | 'come' | 'online';
 export type Draft = {
@@ -35,16 +37,16 @@ export function tradesLike(text: string): string[] {
   if (!q) return POPULAR;
   const out: string[] = [];
   const add = (c?: string | null) => c && !out.includes(c) && out.push(c);
-  CATS.forEach(([c]) => c.toLowerCase().startsWith(q) && add(c));
+  CATS.forEach(([c]) => (c.toLowerCase().startsWith(q) || tr(c).toLowerCase().startsWith(q)) && add(c));
   add(tradeFor(q));
-  CATS.forEach(([c]) => c.toLowerCase().includes(q) && add(c));
+  CATS.forEach(([c]) => (c.toLowerCase().includes(q) || tr(c).toLowerCase().includes(q)) && add(c));
   return out.slice(0, 6);
 }
 
 /** One line about how they work, for the profile card ("Plumber · Molyko, Buea · up to 5 km"). */
 export function workLine(d: { skill: string; ways: Way[]; range: number }, place: string) {
   const local = d.ways.includes('go') || d.ways.includes('come');
-  return [d.skill, local ? place : '', d.ways.includes('go') ? (d.range ? `up to ${d.range} km` : `all of ${cityLabel() || 'the city'}`) : '', d.ways.includes('come') ? 'own shop' : '', d.ways.includes('online') ? 'works online' : ''].filter(Boolean).join(' · ');
+  return [tr(d.skill), local ? place : '', d.ways.includes('go') ? (d.range ? tr('up to {far}', { far: distText(d.range, true) }) : tr('all of {x}', { x: cityLabel() || tr('the city') })) : '', d.ways.includes('come') ? tr('own shop') : '', d.ways.includes('online') ? tr('works online') : ''].filter(Boolean).join(' · ');
 }
 
 /** Write the draft to the profile (after sign-in). A worker has one main skill: this one replaces any other. */

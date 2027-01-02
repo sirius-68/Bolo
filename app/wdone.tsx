@@ -12,29 +12,30 @@ import { Big, Face, T } from '../src/g/ui';
 import { goHome, tap } from '../src/g/touch';
 import { areaLabel, hasArea } from '../src/g/data';
 import { Way, workLine } from '../src/g/worker';
+import { tr } from '../src/logic/lang';
 
 export default function WDone() {
   useLive();
   const t = useG();
   const ins = useSafeAreaInsets();
-  const skill = mySkill() || db.user.skills[0] || 'your skill';
+  const skill = mySkill() || db.user.skills[0] || tr('your skill');
   const a = db.PR.area as any;
   const ways: Way[] = Array.isArray(a?.ways) ? a.ways : ['go'];
   const place = hasArea() ? areaLabel() : '';
-  const near = cityLabel() ? `near ${(db.PR.area?.home || '').trim() || cityLabel()}` : 'near you';
+  const near = cityLabel() ? tr('near {x}', { x: (db.PR.area?.home || '').trim() || cityLabel() }) : tr('near you');
   const who = `${/^[aeiou]/i.test(skill) ? 'an' : 'a'} ${skill.toLowerCase()}`;
   const line =
     ways.length === 1 && ways[0] === 'online'
-      ? `People looking for ${who} can now find you and message you.`
+      ? tr('People looking for {who} can now find you and message you.', { who })
       : ways.includes('online')
-        ? `People ${near} looking for ${who} can call you, and others can hire you online.`
+        ? tr('People {near} looking for {who} can call you, and others can hire you online.', { near, who })
         : ways.includes('come') && !ways.includes('go')
-          ? `People ${near} looking for ${who} can now find your shop and call you.`
-          : `People ${near} looking for ${who} can now find you and call you.`;
+          ? tr('People {near} looking for {who} can now find your shop and call you.', { near, who })
+          : tr('People {near} looking for {who} can now find you and call you.', { near, who });
   const boosts: [string, GIconName, () => void, string][] = [
-    ['Choose your services and prices', 'wallet', () => router.push('/wprices' as any), 'wdone-prices'],
-    ['Add photos of your work', 'camera', () => router.push('/wphotos' as any), 'wdone-photos'],
-    ['Check your ID for a blue tick', 'shield', () => router.push('/wid' as any), 'wdone-id'],
+    [tr('Choose your services and prices'), 'wallet', () => router.push('/wprices' as any), 'wdone-prices'],
+    [tr('Add photos of your work'), 'camera', () => router.push('/wphotos' as any), 'wdone-photos'],
+    [tr('Check your ID for a blue tick'), 'shield', () => router.push('/wid' as any), 'wdone-id'],
   ];
   return (
     <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: ins.top + 40, paddingHorizontal: 20 }}>
@@ -47,27 +48,23 @@ export default function WDone() {
               </View>
             </View>
           </View>
-          <T s={30} w={8} ls={-0.7} center style={{ marginTop: 14, marginBottom: 6 }}>
-            You’re on getit
-          </T>
+          <T s={30} w={8} ls={-0.7} center style={{ marginTop: 14, marginBottom: 6 }}>{tr('You’re on getit')}</T>
           <T s={15} lh={1.5} c={t.muted} center style={{ maxWidth: 300 }}>
             {line}
           </T>
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 22, padding: 14, borderRadius: 22, backgroundColor: t.card, borderWidth: 1, borderColor: t.line }}>
-          <Face name={db.user.name || 'You'} photo={db.user.avatar} size={52} />
+          <Face name={db.user.name || tr('You')} photo={db.user.avatar} size={52} />
           <View style={{ flex: 1, minWidth: 0 }}>
             <T s={16} w={8} lines={1}>
-              {db.user.name || 'You'}
+              {db.user.name || tr('You')}
             </T>
             <T s={13} c={t.muted} style={{ marginTop: 2 }}>
               {workLine({ skill, ways, range: Number(a?.radius) >= 50 ? 0 : Number(a?.radius) || 5 }, place)}
             </T>
           </View>
         </View>
-        <T s={13} w={7} c={t.muted} style={{ marginTop: 22, marginBottom: 4 }}>
-          Get more calls · optional
-        </T>
+        <T s={13} w={7} c={t.muted} style={{ marginTop: 22, marginBottom: 4 }}>{tr('Get more calls · optional')}</T>
         {boosts.map(([label, icon, run, id]) => (
           <Pressable key={id} testID={id} accessibilityRole="button" onPress={() => (tap(), run())} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 6, paddingHorizontal: 2, borderBottomWidth: 1, borderBottomColor: t.line, opacity: pressed ? 0.7 : 1 })}>
             <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: t.tabOn, alignItems: 'center', justifyContent: 'center' }}>
@@ -80,7 +77,7 @@ export default function WDone() {
           </Pressable>
         ))}
       </ScrollView>
-      <Big testID="wdone-start" title="Start getting work" onPress={goHome} style={{ marginTop: 8, marginBottom: ins.bottom + 28 }} />
+      <Big testID="wdone-start" title={tr('Start getting work')} onPress={goHome} style={{ marginTop: 8, marginBottom: ins.bottom + 28 }} />
     </View>
   );
 }

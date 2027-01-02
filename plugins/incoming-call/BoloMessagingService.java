@@ -10,7 +10,7 @@ import java.util.Map;
 import expo.modules.notifications.service.ExpoFirebaseMessagingService;
 
 /**
- * Receives every push for bolo. A call that arrives while bolo is not on screen is rung here, by the phone
+ * Receives every push for bolo. A call that arrives while getit is not on screen is rung here, by the phone
  * itself (full screen on the lock screen, with Accept and Decline). A "clear" takes down pop-ups that were read
  * on another phone. Everything else goes on to the app as before.
  */

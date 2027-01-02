@@ -10,10 +10,7 @@ name: getit, the agent (the client hands a request to getit with a budget, the w
       id: "intro-continue"
     timeout: 40000
 - openLink: "getit://qa?email=${HIRE_EMAIL}&password=${TOUR_PASSWORD}&name=Tour%20Hira"
-- extendedWaitUntil:
-    visible:
-      id: "home-big"
-    timeout: 60000
+- runFlow: home.yaml
 - waitForAnimationToEnd
 - runFlow: dismiss.yaml
 - runFlow: toneed.yaml
@@ -70,7 +67,7 @@ name: getit, the agent (the client hands a request to getit with a budget, the w
 - takeScreenshot: a03-agent-asking
 - assertVisible:
     id: "agent-brief"
-- assertVisible: ".*budget 5,500 FCFA.*"
+- assertVisible: ".*budget 5,500.FCFA.*"
 # ---- the worker names a price above the budget, and is asked once whether the budget works
 - launchApp:
     clearState: true
@@ -80,10 +77,7 @@ name: getit, the agent (the client hands a request to getit with a budget, the w
       id: "intro-continue"
     timeout: 40000
 - openLink: "getit://qa?email=${WORK_EMAIL}&password=${TOUR_PASSWORD}&name=Tour%20Wanda"
-- extendedWaitUntil:
-    visible:
-      id: "home-big"
-    timeout: 60000
+- runFlow: home.yaml
 - waitForAnimationToEnd
 - runFlow: dismiss.yaml
 - extendedWaitUntil:
@@ -107,7 +101,7 @@ name: getit, the agent (the client hands a request to getit with a budget, the w
     id: "offer-price"
 - inputText: "7000"
 - hideKeyboard
-- assertVisible: "Send 7,000 FCFA"
+- assertVisible: "Send 7,000.FCFA"
 - tapOn:
     id: "offer-send"
 - extendedWaitUntil:
@@ -128,11 +122,11 @@ name: getit, the agent (the client hands a request to getit with a budget, the w
       id: "wreq-ask"
     timeout: 45000
 - takeScreenshot: a05-can-you-do-it-for
-- assertVisible: "Can you do it for 5,500 FCFA.*"
+- assertVisible: "Can you do it for 5,500.FCFA.*"
 - tapOn:
     id: "wreq-ask-yes"
 - extendedWaitUntil:
-    visible: "Your offer: 5,500 FCFA.*"
+    visible: "Your offer: 5,500.FCFA.*"
     timeout: 30000
 - takeScreenshot: a06-worker-agreed
 # ---- the client comes back: getit has its pick, with the reason
@@ -144,10 +138,7 @@ name: getit, the agent (the client hands a request to getit with a budget, the w
       id: "intro-continue"
     timeout: 40000
 - openLink: "getit://qa?email=${HIRE_EMAIL}&password=${TOUR_PASSWORD}&name=Tour%20Hira"
-- extendedWaitUntil:
-    visible:
-      id: "home-big"
-    timeout: 60000
+- runFlow: home.yaml
 - waitForAnimationToEnd
 - runFlow: dismiss.yaml
 - tapOn:
@@ -168,7 +159,7 @@ name: getit, the agent (the client hands a request to getit with a budget, the w
     timeout: 300000
 - waitForAnimationToEnd
 - takeScreenshot: a08-agent-pick
-- assertVisible: "Best offer: Tour, 5,500 FCFA"
+- assertVisible: "Best offer: Tour, 5,500.FCFA"
 - assertVisible: "Agreed to your budget"
 - scrollUntilVisible:
     element:
@@ -178,7 +169,7 @@ name: getit, the agent (the client hands a request to getit with a budget, the w
 - takeScreenshot: a09-what-getit-did
 - scrollUntilVisible:
     element:
-      id: "agent-act-book"
+      id: "agent-brief"
     direction: UP
     timeout: 8000
 - tapOn:

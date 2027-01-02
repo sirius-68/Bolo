@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { db, ui } from '../data/db';
 import { showStories, Story } from '../g/Stories';
+import { tr } from './lang';
 
 export const WHATS_NEW_ID = '2026-11-22-getit-2';
 
@@ -38,11 +39,11 @@ export async function maybeShowWhatsNew() {
     // A fresh install (or a first log-in on this phone) has nothing "new" to compare with.
     if (!seen && !ui.returning) return;
     const slides = WHATS_NEW.filter((x) => LATEST.includes(x.key));
-    if (slides.length) showStories(slides, { label: 'What’s new on getit' });
+    if (slides.length) showStories(slides, { label: tr('What’s new on getit') });
   } catch {
     // storage unavailable: better to skip than to show it on every start
   } finally {
     checking = false;
   }
 }
-export const openWhatsNew = () => showStories(WHATS_NEW, { label: 'What’s new on getit' });
+export const openWhatsNew = () => showStories(WHATS_NEW, { label: tr('What’s new on getit') });

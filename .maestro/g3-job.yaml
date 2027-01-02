@@ -10,10 +10,7 @@ name: getit, one job from request to rating (the worker sends a price, the clien
       id: "intro-continue"
     timeout: 40000
 - openLink: "getit://qa?email=${WORK_EMAIL}&password=${TOUR_PASSWORD}&name=Tour%20Wanda"
-- extendedWaitUntil:
-    visible:
-      id: "home-big"
-    timeout: 60000
+- runFlow: home.yaml
 - waitForAnimationToEnd
 - runFlow: dismiss.yaml
 - extendedWaitUntil:
@@ -37,7 +34,7 @@ name: getit, one job from request to rating (the worker sends a price, the clien
 - inputText: "6000"
 - hideKeyboard
 # typing replaces the usual price; it doesn't add to it
-- assertVisible: "Send 6,000 FCFA"
+- assertVisible: "Send 6,000.FCFA"
 - takeScreenshot: j03-your-price
 - tapOn:
     id: "offer-send"
@@ -62,10 +59,7 @@ name: getit, one job from request to rating (the worker sends a price, the clien
       id: "intro-continue"
     timeout: 40000
 - openLink: "getit://qa?email=${HIRE_EMAIL}&password=${TOUR_PASSWORD}&name=Tour%20Hira"
-- extendedWaitUntil:
-    visible:
-      id: "home-big"
-    timeout: 60000
+- runFlow: home.yaml
 - waitForAnimationToEnd
 - runFlow: dismiss.yaml
 - tapOn:
@@ -117,10 +111,7 @@ name: getit, one job from request to rating (the worker sends a price, the clien
       id: "intro-continue"
     timeout: 40000
 - openLink: "getit://qa?email=${WORK_EMAIL}&password=${TOUR_PASSWORD}&name=Tour%20Wanda"
-- extendedWaitUntil:
-    visible:
-      id: "home-big"
-    timeout: 60000
+- runFlow: home.yaml
 - waitForAnimationToEnd
 - runFlow: dismiss.yaml
 - tapOn:
@@ -170,10 +161,7 @@ name: getit, one job from request to rating (the worker sends a price, the clien
       id: "intro-continue"
     timeout: 40000
 - openLink: "getit://qa?email=${HIRE_EMAIL}&password=${TOUR_PASSWORD}&name=Tour%20Hira"
-- extendedWaitUntil:
-    visible:
-      id: "home-big"
-    timeout: 60000
+- runFlow: home.yaml
 - waitForAnimationToEnd
 - runFlow: dismiss.yaml
 - takeScreenshot: j18-client-home-recent
@@ -224,10 +212,7 @@ name: getit, one job from request to rating (the worker sends a price, the clien
       id: "intro-continue"
     timeout: 40000
 - openLink: "getit://qa?email=${WORK_EMAIL}&password=${TOUR_PASSWORD}&name=Tour%20Wanda"
-- extendedWaitUntil:
-    visible:
-      id: "home-big"
-    timeout: 60000
+- runFlow: home.yaml
 - waitForAnimationToEnd
 - runFlow: dismiss.yaml
 - tapOn:

@@ -10,6 +10,8 @@ import { supabase } from '../lib/supabase';
 import { db, Thread } from '../data/db';
 import { bump } from './live';
 import { ME, convRow, membersOf } from './server';
+import { tr } from './lang';
+import { dayMonth, weekday } from './when';
 
 /** "that function is not on this server" (an older server) */
 const missing = (e: any) => /PGRST202|could not find the function|does not exist|schema cache/i.test(`${e?.code || ''} ${e?.message || ''}`);
@@ -172,13 +174,13 @@ export function seenLabel(uid?: string): string {
   if (ago < ONLINE_MS) return 'online';
   const d = new Date(t);
   const hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-  if (ago < 3600000) return `last seen ${Math.max(1, Math.round(ago / 60000))} min ago`;
+  if (ago < 3600000) return tr('last seen {max} min ago', { max: Math.max(1, Math.round(ago / 60000)) });
   const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
   const days = Math.round((day(new Date()) - day(d)) / 86400000);
-  if (days === 0) return `last seen today at ${hm}`;
-  if (days === 1) return `last seen yesterday at ${hm}`;
-  if (days < 7) return `last seen ${d.toLocaleDateString('en-GB', { weekday: 'long' })} at ${hm}`;
-  return `last seen ${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`;
+  if (days === 0) return tr('last seen today at {hm}', { hm });
+  if (days === 1) return tr('last seen yesterday at {hm}', { hm });
+  if (days < 7) return tr('last seen {day} at {hm}', { day: weekday(d), hm });
+  return tr('last seen {day}', { day: dayMonth(d) });
 }
 let deliveredOff = false;
 let deliverTimer: any = null;

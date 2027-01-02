@@ -1,0 +1,13 @@
+appId: cm.bolo.app
+# Waits for the home screen. A job left open by an earlier run can pop up over it: "Not now".
+---
+- extendedWaitUntil:
+    visible:
+      id: "home-big|alert-later"
+    timeout: 60000
+- waitForAnimationToEnd
+- runFlow: dismiss.yaml
+- extendedWaitUntil:
+    visible:
+      id: "home-big"
+    timeout: 10000

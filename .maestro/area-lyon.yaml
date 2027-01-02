@@ -1,0 +1,17 @@
+appId: cm.bolo.app
+# With the area sheet open: choose Lyon.
+---
+- extendedWaitUntil:
+    visible:
+      id: "area-city"
+    timeout: 8000
+- tapOn:
+    id: "area-city"
+- inputText: "Lyon"
+- extendedWaitUntil:
+    visible:
+      id: "area-hit-0"
+    timeout: 15000
+- tapOn:
+    id: "area-hit-0"
+- waitForAnimationToEnd

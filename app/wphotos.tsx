@@ -13,6 +13,7 @@ import { Card, Top } from '../src/g/parts';
 import { useG } from '../src/g/theme';
 import { goBack, tap } from '../src/g/touch';
 import { Big, T } from '../src/g/ui';
+import { tr } from '../src/logic/lang';
 
 /** The picture of a work photo, as an address the phone can show ('' when there is none). */
 export const photoUri = (p: Post) => {
@@ -38,7 +39,7 @@ export default function WPhotos() {
   React.useEffect(dropEmpty, []);
   const add = async () => {
     if (busy) return;
-    if (photos.length >= 12) return toast('12 photos is the most. Remove one to add another');
+    if (photos.length >= 12) return toast(tr('12 photos is the most. Remove one to add another'));
     setBusy(true);
     const p = await pickImage();
     setBusy(false);
@@ -46,35 +47,29 @@ export default function WPhotos() {
   };
   const remove = (id: string) =>
     confirm({
-      title: 'Remove this photo?',
-      text: 'It leaves your profile at once.',
-      ok: 'Remove',
+      title: tr('Remove this photo?'),
+      text: tr('It leaves your profile at once.'),
+      ok: tr('Remove'),
       danger: true,
-      onOk: () => void removePost(id).then((ok) => ok && toast('Photo removed')),
+      onOk: () => void removePost(id).then((ok) => ok && toast(tr('Photo removed'))),
     });
   return (
     <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: ins.top + 16, paddingBottom: ins.bottom + 28 }}>
       <Top />
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 16 }}>
-        <T s={28} w={8} ls={-0.6} style={{ marginTop: 22, marginBottom: 6 }}>
-          Photos of your work
-        </T>
-        <T s={15} lh={1.5} c="muted" style={{ marginBottom: 16 }}>
-          Clear photos of finished jobs help clients choose you. Tap a photo to see it; ✕ removes it.
-        </T>
+        <T s={28} w={8} ls={-0.6} style={{ marginTop: 22, marginBottom: 6 }}>{tr('Photos of your work')}</T>
+        <T s={15} lh={1.5} c="muted" style={{ marginBottom: 16 }}>{tr('Clear photos of finished jobs help clients choose you. Tap a photo to see it; ✕ removes it.')}</T>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {photos.map((p, i) => {
             const uri = photoUri(p);
             const sending = String(p.id).startsWith('tmp_');
             return (
               <View key={p.id} style={{ width: size, height: size }}>
-                <Pressable testID={`wphoto-${i}`} accessibilityRole="imagebutton" accessibilityLabel="A photo of your work. Tap to see it" onPress={() => (tap(), broken[p.id] ? remove(p.id) : openPhoto(uri))} style={{ width: size, height: size, borderRadius: 16, overflow: 'hidden', backgroundColor: t.card2, alignItems: 'center', justifyContent: 'center' }}>
+                <Pressable testID={`wphoto-${i}`} accessibilityRole="imagebutton" accessibilityLabel={tr('A photo of your work. Tap to see it')} onPress={() => (tap(), broken[p.id] ? remove(p.id) : openPhoto(uri))} style={{ width: size, height: size, borderRadius: 16, overflow: 'hidden', backgroundColor: t.card2, alignItems: 'center', justifyContent: 'center' }}>
                   {broken[p.id] ? (
                     <View style={{ alignItems: 'center', gap: 4, padding: 6 }}>
                       <GIcon name="warn" size={20} color={t.muted} />
-                      <T s={11} w={7} c="muted" center>
-                        Can’t show this photo
-                      </T>
+                      <T s={11} w={7} c="muted" center>{tr('Can’t show this photo')}</T>
                     </View>
                   ) : (
                     <Image source={{ uri }} style={{ width: size, height: size }} contentFit="cover" onError={() => setBroken((b) => ({ ...b, [p.id]: true }))} />
@@ -85,16 +80,16 @@ export default function WPhotos() {
                     </View>
                   ) : null}
                 </Pressable>
-                <Pressable testID={`wphoto-x-${i}`} accessibilityRole="button" accessibilityLabel="Remove this photo" hitSlop={8} onPress={() => (tap(), remove(p.id))} style={{ position: 'absolute', right: 6, top: 6, width: 28, height: 28, borderRadius: 14, backgroundColor: 'rgba(0, 0, 0, 0.6)', alignItems: 'center', justifyContent: 'center' }}>
+                <Pressable testID={`wphoto-x-${i}`} accessibilityRole="button" accessibilityLabel={tr('Remove this photo')} hitSlop={8} onPress={() => (tap(), remove(p.id))} style={{ position: 'absolute', right: 6, top: 6, width: 28, height: 28, borderRadius: 14, backgroundColor: 'rgba(0, 0, 0, 0.6)', alignItems: 'center', justifyContent: 'center' }}>
                   <GIcon name="x" size={14} color="#ffffff" sw={2.6} />
                 </Pressable>
               </View>
             );
           })}
-          <Pressable testID="wphoto-add" accessibilityRole="button" accessibilityLabel="Add a photo" onPress={() => (tap(), void add())} style={{ width: size, height: size, borderRadius: 16, borderWidth: 2, borderStyle: 'dashed', borderColor: t.line, alignItems: 'center', justifyContent: 'center', gap: 4 }}>
+          <Pressable testID="wphoto-add" accessibilityRole="button" accessibilityLabel={tr('Add a photo')} onPress={() => (tap(), void add())} style={{ width: size, height: size, borderRadius: 16, borderWidth: 2, borderStyle: 'dashed', borderColor: t.line, alignItems: 'center', justifyContent: 'center', gap: 4 }}>
             {busy ? <ActivityIndicator color={t.accent} /> : <GIcon name="plus" size={22} color={t.accent} />}
             <T s={13} w={8} c="accent">
-              {busy ? 'Opening…' : 'Add'}
+              {busy ? tr('Opening…') : tr('Add')}
             </T>
           </Pressable>
         </View>
@@ -102,13 +97,11 @@ export default function WPhotos() {
           <View style={{ marginTop: 1 }}>
             <GIcon name="info" size={20} color={t.accent} />
           </View>
-          <T s={14} lh={1.5} style={{ flex: 1 }}>
-            Before-and-after photos work best. Don’t show clients’ faces or house numbers.
-          </T>
+          <T s={14} lh={1.5} style={{ flex: 1 }}>{tr('Before-and-after photos work best. Don’t show clients’ faces or house numbers.')}</T>
         </Card>
       </ScrollView>
       {/* photos save as you add them: this only goes back */}
-      <Big testID="wphoto-save" title="Done" onPress={goBack} style={{ marginHorizontal: 20 }} />
+      <Big testID="wphoto-save" title={tr('Done')} onPress={goBack} style={{ marginHorizontal: 20 }} />
     </View>
   );
 }

@@ -8,7 +8,7 @@ import { db } from '../src/data/db';
 import { tap } from '../src/g/touch';
 import { useLive } from '../src/logic/live';
 import { cityLabel } from '../src/logic/core';
-import { countryByIso } from '../src/data/countries';
+import { countryByIso, countryName } from '../src/data/countries';
 import { GIcon, GIconName } from '../src/g/icons';
 import { RED, useG } from '../src/g/theme';
 import { Big, Link, Pill, StepBar, T } from '../src/g/ui';
@@ -19,6 +19,8 @@ import { openArea } from '../src/g/sheets';
 import { goBack } from '../src/g/touch';
 import { bump } from '../src/logic/live';
 import { Way, applyWorkerDraft, workerDraft } from '../src/g/worker';
+import { tr } from '../src/logic/lang';
+import { distText } from '../src/logic/money';
 
 const WAYS: [Way, string, string, GIconName][] = [
   ['go', 'I go to clients', 'Repairs, cleaning, home visits', 'pin'],
@@ -45,7 +47,7 @@ export default function W2() {
   void loaded;
   const has = (w: Way) => d.ways.includes(w);
   const city = cityLabel();
-  const country = countryByIso(db.user.country)?.name || 'my country';
+  const country = countryName(db.user.country) || tr('my country');
   const next = () => {
     if (!d.ways.length) return;
     if (edit) {
@@ -57,18 +59,14 @@ export default function W2() {
       if (applyWorkerDraft()) router.replace('/wdone' as any);
     };
     if (db.loggedIn) done();
-    else openSignIn({ work: true, then: done });
+    else openSignIn({ work: true, hush: true, then: done });
   };
   return (
     <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: ins.top + 16, paddingHorizontal: 20 }}>
       {edit ? <Top pad={0} /> : <StepBar on={2} total={3} onBack={() => (router.canGoBack() ? router.back() : router.replace('/w1' as any))} />}
       <ScrollView showsVerticalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 12 }}>
-        <T s={28} w={8} lh={1.15} ls={-0.6} style={{ marginTop: 26, marginBottom: 6 }}>
-          How do you work?
-        </T>
-        <T s={15} c={t.muted} style={{ marginBottom: 16 }}>
-          Pick all that fit. Clients see this on your profile.
-        </T>
+        <T s={28} w={8} lh={1.15} ls={-0.6} style={{ marginTop: 26, marginBottom: 6 }}>{tr('How do you work?')}</T>
+        <T s={15} c={t.muted} style={{ marginBottom: 16 }}>{tr('Pick all that fit. Clients see this on your profile.')}</T>
         <View style={{ gap: 10 }}>
           {WAYS.map(([k, title, sub, icon]) => {
             const on = has(k);
@@ -90,10 +88,10 @@ export default function W2() {
                 </View>
                 <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                   <T s={16} w={8}>
-                    {title}
+                    {tr(title)}
                   </T>
                   <T s={13} lh={1.35} c={t.muted}>
-                    {sub}
+                    {tr(sub)}
                   </T>
                 </View>
                 <View style={{ width: 24, height: 24, borderRadius: 8, borderWidth: 2, borderColor: on ? RED : t.line, backgroundColor: on ? RED : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
@@ -106,7 +104,7 @@ export default function W2() {
         {has('go') || has('come') ? (
           <>
             <T s={15} w={8} style={{ marginTop: 24, marginBottom: 10 }}>
-              {has('come') ? 'Where’s your shop?' : 'Where are you based?'}
+              {has('come') ? tr('Where’s your shop?') : tr('Where are you based?')}
             </T>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14, paddingLeft: 14, paddingRight: 8, borderRadius: 22, backgroundColor: t.card, borderWidth: 1, borderColor: t.line }}>
               <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: t.tabOn, alignItems: 'center', justifyContent: 'center' }}>
@@ -114,39 +112,35 @@ export default function W2() {
               </View>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <T s={16} w={8} lines={1}>
-                  {hasArea() ? areaLabel() : 'Choose your area'}
+                  {hasArea() ? areaLabel() : tr('Choose your area')}
                 </T>
                 <T s={13} c={t.muted} style={{ marginTop: 2 }}>
-                  {has('come') ? 'Clients get the exact spot from you, by call or chat' : 'Only your area is shown, never your address'}
+                  {has('come') ? tr('Clients get the exact spot from you, by call or chat') : tr('Only your area is shown, never your address')}
                 </T>
               </View>
-              <Link testID="w2-area" title={hasArea() ? 'Change' : 'Choose'} onPress={() => openArea()} />
+              <Link testID="w2-area" title={hasArea() ? tr('Change') : tr('Choose')} onPress={() => openArea()} />
             </View>
           </>
         ) : null}
         {has('go') ? (
           <>
-            <T s={15} w={8} style={{ marginTop: 24, marginBottom: 10 }}>
-              How far will you go for a job?
-            </T>
+            <T s={15} w={8} style={{ marginTop: 24, marginBottom: 10 }}>{tr('How far will you go for a job?')}</T>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               {([2, 5, 10, 0] as number[]).map((n) => (
-                <Pill key={n} testID={`w2-range-${n}`} label={n ? `${n} km` : `All of ${city || 'my city'}`} on={d.range === n} onPress={() => ((d.range = n), re())} />
+                <Pill key={n} testID={`w2-range-${n}`} label={n ? distText(n, true) : tr('All of {x}', { x: city || tr('my city') })} on={d.range === n} onPress={() => ((d.range = n), re())} />
               ))}
             </View>
           </>
         ) : null}
         {has('online') ? (
           <>
-            <T s={15} w={8} style={{ marginTop: 24, marginBottom: 10 }}>
-              Who can hire you online?
-            </T>
+            <T s={15} w={8} style={{ marginTop: 24, marginBottom: 10 }}>{tr('Who can hire you online?')}</T>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               {(
                 [
-                  ['city', `In ${city || 'my city'}`],
-                  ['country', `In ${country}`],
-                  ['anywhere', 'Anywhere'],
+                  ['city', tr('In {x}', { x: city || tr('my city') })],
+                  ['country', tr('In {country}', { country })],
+                  ['anywhere', tr('Anywhere')],
                 ] as ['city' | 'country' | 'anywhere', string][]
               ).map(([k, label]) => (
                 <Pill key={k} testID={`w2-reach-${k}`} label={label} on={d.reach === k} onPress={() => ((d.reach = k), re())} />
@@ -155,7 +149,7 @@ export default function W2() {
           </>
         ) : null}
       </ScrollView>
-      <Big testID="w2-continue" title={d.ways.length ? (edit ? 'Save' : 'Continue') : 'Pick at least one'} quiet={!d.ways.length} onPress={next} style={{ marginTop: 12, marginBottom: ins.bottom + 28 }} />
+      <Big testID="w2-continue" title={d.ways.length ? (edit ? tr('Save') : tr('Continue')) : tr('Pick at least one')} quiet={!d.ways.length} onPress={next} style={{ marginTop: 12, marginBottom: ins.bottom + 28 }} />
     </View>
   );
 }

@@ -30,8 +30,8 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 
 /**
- * The full-screen incoming call, shown over the lock screen while bolo is closed.
- * Accept unlocks the phone and opens bolo on the call; Decline ends it without opening anything.
+ * The full-screen incoming call, shown over the lock screen while getit is closed.
+ * Accept unlocks the phone and opens getit on the call; Decline ends it without opening anything.
  */
 public class IncomingCallActivity extends Activity {
   static volatile boolean showing = false;
@@ -50,8 +50,8 @@ public class IncomingCallActivity extends Activity {
       setTurnScreenOn(true);
     }
     getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
-    getWindow().setStatusBarColor(0xFF05050A);
-    getWindow().setNavigationBarColor(0xFF05050A);
+    getWindow().setStatusBarColor(0xFF171615);
+    getWindow().setNavigationBarColor(0xFF171615);
     handle(getIntent());
   }
 
@@ -181,7 +181,7 @@ public class IncomingCallActivity extends Activity {
     try {
       startActivity(IncomingCall.appIntent(this, IncomingCall.str(d, "call"), true));
     } catch (Throwable t) {
-      Log.e(IncomingCall.LOG, "could not open bolo", t);
+      Log.e(IncomingCall.LOG, "could not open getit", t);
     }
     close();
   }
@@ -245,20 +245,19 @@ public class IncomingCallActivity extends Activity {
   }
 
   private void draw() {
-    String name = IncomingCall.str(d, "name").isEmpty() ? "bolo" : IncomingCall.str(d, "name");
-    boolean video = "video".equals(IncomingCall.str(d, "kind"));
+    String name = IncomingCall.str(d, "name").isEmpty() ? "getit" : IncomingCall.str(d, "name");
 
     LinearLayout root = new LinearLayout(this);
     root.setOrientation(LinearLayout.VERTICAL);
     root.setGravity(Gravity.CENTER_HORIZONTAL);
-    root.setBackgroundColor(0xFF05050A);
+    root.setBackgroundColor(0xFF171615);
     root.setPadding(dp(24), dp(72), dp(24), dp(64));
 
-    root.addView(text("bolo", 20, 0xFFF6EE5C, true));
+    root.addView(text("getit", 22, 0xFFFF3B1F, true));
     root.addView(space(1f));
 
     FrameLayout face = new FrameLayout(this);
-    face.setBackground(oval(0xFF22222B));
+    face.setBackground(oval(0xFF2B2926));
     String first = name.trim().isEmpty() ? "?" : name.trim().substring(0, 1).toUpperCase();
     face.addView(text(first, 52, Color.WHITE, true), new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
     final ImageView photo = new ImageView(this);
@@ -277,7 +276,7 @@ public class IncomingCallActivity extends Activity {
     LinearLayout.LayoutParams wl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
     wl.topMargin = dp(20);
     root.addView(who, wl);
-    TextView what = text(video ? "Incoming video call" : "Incoming voice call", 16, 0xB3FFFFFF, false);
+    TextView what = text(IncomingCall.incoming(d), 16, 0xB3FFFFFF, false);
     LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
     sl.topMargin = dp(8);
     root.addView(what, sl);
@@ -287,13 +286,13 @@ public class IncomingCallActivity extends Activity {
     LinearLayout row = new LinearLayout(this);
     row.setOrientation(LinearLayout.HORIZONTAL);
     row.setGravity(Gravity.CENTER);
-    row.addView(button("Decline", 0xFFFF6B6B, 135f, new View.OnClickListener() {
+    row.addView(button(IncomingCall.say(d, "Decline", "Refuser"), 0xFFE5484D, 135f, new View.OnClickListener() {
       @Override
       public void onClick(View v) {
         decline();
       }
     }), new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-    row.addView(button("Accept", 0xFF2FB36D, 0f, new View.OnClickListener() {
+    row.addView(button(IncomingCall.say(d, "Accept", "Répondre"), 0xFF1F9D55, 0f, new View.OnClickListener() {
       @Override
       public void onClick(View v) {
         accept();

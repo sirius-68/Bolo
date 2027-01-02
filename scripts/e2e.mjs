@@ -62,8 +62,9 @@ for (const u of [A, B]) {
   if (!u.id) ready = false;
 }
 
+let cid; // the chat of the two
 if (ready) {
-  let postId, appId, bookingId, cid, callId;
+  let postId, appId, bookingId, callId;
 
   await step('profile is created at sign-up and can be edited', async () => {
     const p = must(await A.sb.from('profiles').select('*').eq('id', A.id).maybeSingle());
@@ -574,6 +575,15 @@ for (const u of [A, B]) {
     const again = await client().auth.signInWithPassword({ email: u.email, password: u.pwd });
     expect(again.error, 'the deleted account can still sign in');
   });
+  // what the first one sent is gone from the chat, files included: the second one can still look
+  if (u === A && B.id && cid)
+    await step('a deleted account takes its messages and chat files with it', async () => {
+      const rows = must(await B.sb.from('messages').select('sender_id, kind, body').eq('conversation_id', cid));
+      const left = rows.filter((m) => m.kind !== 'sys' && m.sender_id !== B.id);
+      expect(!left.length, `${left.length} of their messages are still there`);
+      const files = must(await B.sb.storage.from('chat').list(cid));
+      expect(!files.length, `${files.length} of their files are still there`);
+    });
 }
 
 console.log(results.join('\n'));

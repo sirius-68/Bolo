@@ -6,7 +6,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { db } from '../../src/data/db';
 import { useLive } from '../../src/logic/live';
-import { P, fname, postById } from '../../src/logic/core';
+import { P, fname, kmOf, postById } from '../../src/logic/core';
 import { kmFromMe, loadPost, refreshPosts } from '../../src/logic/server';
 import { withdrawOffer } from '../../src/logic/work';
 import { agentAnswer } from '../../src/g/agent';
@@ -18,6 +18,8 @@ import { openOffer } from '../../src/g/sheets';
 import { withAccount } from '../../src/g/signin';
 import { useG } from '../../src/g/theme';
 import { Big, Face, Ghost, Round, T } from '../../src/g/ui';
+import { tr } from '../../src/logic/lang';
+import { curOf, distText, readPrice } from '../../src/logic/money';
 
 export default function WRequest() {
   useLive();
@@ -39,19 +41,16 @@ export default function WRequest() {
       <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: ins.top + 16 }}>
         <Top />
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 8 }}>
-          <T s={20} w={8} center>
-            This job is no longer open
-          </T>
-          <T s={15} c="muted" center>
-            Someone was booked, or the client cancelled it.
-          </T>
+          <T s={20} w={8} center>{tr('This job is no longer open')}</T>
+          <T s={15} c="muted" center>{tr('Someone was booked, or the client cancelled it.')}</T>
         </View>
       </View>
     );
   const c = P(po.client || '');
-  const f = fname(c?.name || 'The client');
+  const f = fname(c?.name || tr('The client'));
   const online = po.type === 'online' || /online/i.test(po.area || '');
-  const kmTxt = !online && po.coord ? kmFromMe(po.coord[0], po.coord[1]).replace(/(\d)km/, '$1 km') : '';
+  const kmTxt = !online && po.coord ? distText(kmOf(kmFromMe(po.coord[0], po.coord[1]))) : '';
+  const cur = curOf(po);
   const mine = db.myOffers[po.id];
   const photo = po.photos?.[0];
   const taken = po.status === 'booked' || po.status === 'closed' || !!po.booked;
@@ -64,21 +63,18 @@ export default function WRequest() {
     const err = await agentAnswer(mine.id, yes);
     await refreshPosts();
     setAnswering(false);
-    toast(err || (yes ? `Your price is now ${money(ask!)}. ${f} is told.` : `You keep ${money(mine.price)}. ${f} still sees your offer.`));
+    toast(err || (yes ? tr('Your price is now {price}. {f} is told.', { price: money(ask!, cur), f }) : tr('You keep {price}. {f} still sees your offer.', { price: money(mine.price), f })));
   };
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: ins.top + 16, paddingBottom: 24 }}>
         <Top />
         <View style={{ paddingTop: 14, paddingHorizontal: 20 }}>
-          <Kicker>{[po.urgent ? 'Urgent job' : 'New job', online ? 'online' : kmTxt].filter(Boolean).join(' · ')}</Kicker>
+          <Kicker>{[po.urgent ? tr('Urgent job') : tr('New job'), online ? tr('online') : kmTxt].filter(Boolean).join(' · ')}</Kicker>
           <T s={28} w={8} lh={1.15} ls={-0.6} style={{ marginTop: 4, marginBottom: 2 }}>
-            {po.title || po.cat || 'Job'}
+            {po.title || tr(po.cat || 'Job')}
           </T>
-          <T s={14} c="muted">
-            Posted {po.time === 'now' ? 'just now' : po.time}
-            {po.offers ? ` · ${po.offers} ${po.offers === 1 ? 'offer' : 'offers'} so far` : ''}
-          </T>
+          <T s={14} c="muted">{tr('Posted {x}{x2}', { x: po.time === 'now' ? 'just now' : po.time, x2: po.offers ? tr(' · {offers} {offers2} so far', { offers: po.offers, offers2: po.offers === 1 ? 'offer' : 'offers' }) : '' })}</T>
         </View>
         {c?.name ? (
           <Card pad={0} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 16, marginTop: 16, paddingVertical: 12, paddingHorizontal: 14 }}>
@@ -88,7 +84,7 @@ export default function WRequest() {
                 {c.name}
               </T>
               <T s={13} c="muted" lines={1}>
-                {[c.crate ? `${c.crate.toFixed(1)} ★ as a client (${c.creviews} ${c.creviews === 1 ? 'worker' : 'workers'})` : c.hires ? 'Not rated yet as a client' : 'New on getit', c.hires ? `${c.hires} ${c.hires === 1 ? 'job' : 'jobs'} booked` : ''].filter(Boolean).join(' · ')}
+                {[c.crate ? tr('{crate} ★ as a client ({creviews} {workers})', { crate: c.crate.toFixed(1), creviews: c.creviews, workers: c.creviews === 1 ? 'worker' : 'workers' }) : c.hires ? tr('Not rated yet as a client') : tr('New on getit'), c.hires ? tr('{hires} {jobs} booked', { hires: c.hires, jobs: c.hires === 1 ? 'job' : 'jobs' }) : ''].filter(Boolean).join(' · ')}
               </T>
             </View>
           </Card>
@@ -102,48 +98,40 @@ export default function WRequest() {
         <Details
           style={{ marginHorizontal: 16, marginTop: 12 }}
           rows={[
-            ['When', whenText(po.when) || 'Any time'],
-            ['Where', online ? `Online${c?.area ? ` · ${f} is in ${c.area}` : ''}` : [po.area, kmTxt].filter(Boolean).join(' · ') || 'Near you', online ? 'You work together by chat and calls on getit' : 'You get the exact place by chat or call once you’re booked'],
+            [tr('When'), whenText(po.when) || tr('Any time')],
+            [tr('Where'), online ? tr('Online{x}', { x: c?.area ? tr(' · {f} is in {area}', { f, area: c.area }) : '' }) : [tr(po.area || ''), kmTxt].filter(Boolean).join(' · ') || tr('Near you'), online ? tr('You work together by chat and calls on getit') : tr('You get the exact place by chat or call once you’re booked')],
             // handled by the agent: a budget may exist, but workers name their own price first
-            ['Budget', /^XAF\s*[1-9]/.test(po.budget || '') ? money(po.budget) : viaAgent ? 'Not shown. Name your own price' : `${f} hasn’t set a price`],
-            ...(po.service ? ([['Kind of job', po.service]] as [string, string][]) : []),
+            [tr('Budget'), (readPrice(po.budget)?.n || 0) > 0 ? money(po.budget) : viaAgent ? tr('Not shown. Name your own price') : tr('{f} hasn’t set a price', { f })],
+            ...(po.service ? ([[tr('Kind of job'), tr(po.service)]] as [string, string][]) : []),
           ]}
         />
         {viaAgent ? (
-          <Hint icon="shield" style={{ marginHorizontal: 20, marginTop: 14 }}>
-            getit is collecting offers for {f} and compares price, time and your record for this kind of job. If your price is above {f}’s budget, you are asked once whether the budget works.
-          </Hint>
+          <Hint icon="shield" style={{ marginHorizontal: 20, marginTop: 14 }}>{tr('getit is collecting offers for {f} and compares price, time and your record for this kind of job. If your price is above {f2}’s budget, you are asked once whether the budget works.', { f, f2: f })}</Hint>
         ) : null}
       </ScrollView>
       <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: ins.bottom + 24, borderTopWidth: 1, borderTopColor: t.line, backgroundColor: t.bg }}>
         {ask ? (
           <View testID="wreq-ask" style={{ padding: 14, marginBottom: 12, borderRadius: 20, borderWidth: 1, borderColor: t.accent, backgroundColor: t.card }}>
-            <T s={15} w={8} lh={1.35}>
-              Can you do it for {money(ask)}?
-            </T>
-            <T s={13} lh={1.45} c="muted" style={{ marginTop: 4 }}>
-              That is {f}’s budget. You offered {money(mine!.price)}{amount(mine!.price) > ask ? `, ${money(amount(mine!.price) - ask)} more` : ''}. Say yes and your price becomes {money(ask)}; say no and your offer stays as it is.
-            </T>
+            <T s={15} w={8} lh={1.35}>{tr('Can you do it for {price}?', { price: money(ask, cur) })}</T>
+            <T s={13} lh={1.45} c="muted" style={{ marginTop: 4 }}>{tr('That is {f}’s budget. You offered {price}{x}. Say yes and your price becomes {price2}; say no and your offer stays as it is.', { f, price: money(mine!.price), x: amount(mine!.price) > ask ? tr(', {price} more', { price: money(amount(mine!.price) - ask, cur) }) : '', price2: money(ask, cur) })}</T>
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
-              <Big testID="wreq-ask-yes" title={`Yes, ${money(ask)}`} h={48} loading={answering} style={{ flex: 1 }} onPress={() => void answer(true)} />
-              <Ghost testID="wreq-ask-no" title="Keep my price" style={{ flex: 1, height: 48, borderRadius: 24 }} onPress={() => void answer(false)} />
+              <Big testID="wreq-ask-yes" title={tr('Yes, {price}', { price: money(ask, cur) })} h={48} loading={answering} style={{ flex: 1 }} onPress={() => void answer(true)} />
+              <Ghost testID="wreq-ask-no" title={tr('Keep my price')} style={{ flex: 1, height: 48, borderRadius: 24 }} onPress={() => void answer(false)} />
             </View>
           </View>
         ) : null}
         {mine ? (
-          <T s={14} w={7} c="accent" center style={{ marginBottom: 10 }}>
-            Your offer: {money(mine.price)} · {whenText(mine.when)} · {mine.state === 'acc' ? 'accepted' : `waiting for ${f}`}
-          </T>
+          <T s={14} w={7} c="accent" center style={{ marginBottom: 10 }}>{tr('Your offer: {price} · {when} · {x}', { price: money(mine.price), when: whenText(mine.when), x: mine.state === 'acc' ? 'accepted' : tr('waiting for {f}', { f }) })}</T>
         ) : null}
         <View style={{ flexDirection: 'row', gap: 10 }}>
           {taken && !mine ? (
-            <Ghost title="Someone else was chosen" style={{ flex: 1, height: 56, borderRadius: 28 }} />
+            <Ghost title={tr('Someone else was chosen')} style={{ flex: 1, height: 56, borderRadius: 28 }} />
           ) : mine ? (
-            <Ghost testID="wreq-withdraw" title="Take back my offer" style={{ flex: 1, height: 56, borderRadius: 28 }} onPress={() => confirm({ title: 'Take back your offer?', text: `${f} will no longer see it.`, ok: 'Take it back', danger: true, onOk: () => withdrawOffer(po.id) })} />
+            <Ghost testID="wreq-withdraw" title={tr('Take back my offer')} style={{ flex: 1, height: 56, borderRadius: 28 }} onPress={() => confirm({ title: tr('Take back your offer?'), text: tr('{f} will no longer see it.', { f }), ok: tr('Take it back'), danger: true, onOk: () => withdrawOffer(po.id) })} />
           ) : (
-            <Big testID="wreq-price" title="Send your price" style={{ flex: 1 }} onPress={() => withAccount('send your price', () => openOffer({ postId: po.id }))} />
+            <Big testID="wreq-price" title={tr('Send your price')} style={{ flex: 1 }} onPress={() => withAccount(tr('send your price'), () => openOffer({ postId: po.id }))} />
           )}
-          <Round testID="wreq-chat" icon="chat" label={`Message ${f}`} size={56} plain bg={t.card2} onPress={() => po.client && openChat(po.client)} />
+          <Round testID="wreq-chat" icon="chat" label={tr('Message {f}', { f })} size={56} plain bg={t.card2} onPress={() => po.client && openChat(po.client)} />
         </View>
       </View>
     </View>

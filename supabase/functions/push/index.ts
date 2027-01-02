@@ -4,6 +4,8 @@
 // Both calls must carry the x-push-secret header. The Firebase service account and the secret live only
 // in this function's secrets (FCM_SERVICE_ACCOUNT_B64, PUSH_SECRET), set by the deploy workflow.
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
+import { serverFr } from '../_shared/fr.ts';
+import { sayAll } from '../_shared/money.ts';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
@@ -126,11 +128,14 @@ Deno.serve(async (req) => {
   }
 
   const title = n.actor_id ? name : 'getit';
-  const text = isCall
-    ? `Incoming ${kind} call`
-    : n.type === 'message' || n.type === 'missed' || !n.actor_id
-      ? String(n.body || '')
-      : String(n.body || '').charAt(0).toUpperCase() + String(n.body || '').slice(1);
+  // What it says, in the language of each phone ("fr" in the version it registered with). A message is shown as it
+  // was written; only "📷 Photo", "📍 Location" and "💼 Quote" in front of it are ours.
+  const written = isCall ? `Incoming ${kind} call` : String(n.body || '');
+  const ours = n.type !== 'message' || /^(📷 Photo|📍 Location|💼 Quote · )/u.test(written);
+  const say = (fr: boolean) => {
+    const s = !ours ? written : fr ? serverFr(written) : sayAll(written);
+    return isCall || n.type === 'message' || n.type === 'missed' || !n.actor_id ? s : s.charAt(0).toUpperCase() + s.slice(1);
+  };
   const channel = isCall ? 'calls' : 'messages';
   // one pop-up per chat for calls: "missed call" takes the place of "is calling you", and a second missed call
   // updates the first instead of stacking
@@ -161,7 +166,7 @@ Deno.serve(async (req) => {
       const message = ownRing
         ? {
             token: to,
-            data: { ...data, ring: '1', name: cut(title, 80), kind, pass, ...(photo ? { photo } : {}) },
+            data: { ...data, ring: '1', name: cut(title, 80), kind, pass, lang: /\bfr\b/.test(String(app_version || '')) ? 'fr' : 'en', ...(photo ? { photo } : {}) },
             android: { priority: 'HIGH', ttl: '40s' },
           }
         : null;
@@ -171,7 +176,7 @@ Deno.serve(async (req) => {
         body: JSON.stringify({
           message: message || {
             token: to,
-            notification: { title: cut(title, 80), body: cut(text, 240) },
+            notification: { title: cut(title, 80), body: cut(say(/\bfr\b/.test(String(app_version || ''))), 240) },
             data,
             android: {
               priority: 'HIGH',
@@ -181,7 +186,7 @@ Deno.serve(async (req) => {
                 channel_id: rings ? 'ring' : channel,
                 ...(rings ? { sound: 'bolo_ring' } : {}),
                 tag,
-                color: '#f6ee5c',
+                color: '#ff3b1f',
                 icon: 'notification_icon',
                 default_sound: !rings,
                 notification_priority: isCall ? 'PRIORITY_MAX' : 'PRIORITY_HIGH',

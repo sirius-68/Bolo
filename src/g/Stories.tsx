@@ -7,6 +7,7 @@ import { GIcon, GIconName } from './icons';
 import { RED } from './theme';
 import { tap } from './touch';
 import { T as Txt } from './ui';
+import { tr } from '../logic/lang';
 
 /* The status screen for updates: full-screen slides you tap through, like a status. Used for "What's new". */
 const rowB = { flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'space-between' as const };
@@ -137,8 +138,8 @@ function Viewer({ list, opts }: { list: Story[]; opts: Opts }) {
           <LinearGradient colors={s.colors} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} />
           {/* tap zones: left = back, right = next, hold = pause */}
           <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, flexDirection: 'row' }}>
-            <Pressable style={{ flex: 1 }} onPress={() => !fresh() && prev()} onLongPress={() => hold(true)} onPressOut={() => held.current && hold(false)} accessibilityLabel="Previous" />
-            <Pressable style={{ flex: 2 }} onPress={() => !fresh() && next('tap')} onLongPress={() => hold(true)} onPressOut={() => held.current && hold(false)} accessibilityLabel="Next" />
+            <Pressable style={{ flex: 1 }} onPress={() => !fresh() && prev()} onLongPress={() => hold(true)} onPressOut={() => held.current && hold(false)} accessibilityLabel={tr('Previous')} />
+            <Pressable style={{ flex: 2 }} onPress={() => !fresh() && next('tap')} onLongPress={() => hold(true)} onPressOut={() => held.current && hold(false)} accessibilityLabel={tr('Next')} />
           </View>
           {/* progress */}
           <View pointerEvents="none" style={{ flexDirection: 'row', gap: 5, marginTop: ins.top + 12, marginHorizontal: 16 }}>
@@ -157,23 +158,21 @@ function Viewer({ list, opts }: { list: Story[]; opts: Opts }) {
                     {s.sponsor.name}
                   </Txt>
                   <Txt s={11} c={sub}>
-                    {s.sponsor.sub || 'Sponsored'}
+                    {s.sponsor.sub || tr('Sponsored')}
                   </Txt>
                 </View>
               </View>
             ) : (
               <Txt s={13} w={8} c={fg}>
-                {opts.label || 'What’s new on getit'}
+                {opts.label || tr('What’s new on getit')}
               </Txt>
             )}
             {left > 0 ? (
               <View style={{ height: 40, paddingHorizontal: 14, borderRadius: 20, backgroundColor: 'rgba(0,0,0,.35)', justifyContent: 'center' }}>
-                <Txt s={13} w={8} c="#fff">
-                  Close in {left}s
-                </Txt>
+                <Txt s={13} w={8} c="#fff">{tr('Close in {left}s', { left })}</Txt>
               </View>
             ) : (
-              <Pressable testID="story-close" accessibilityRole="button" accessibilityLabel="Close" onPress={() => (tap(), closeStories('x'))} style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}>
+              <Pressable testID="story-close" accessibilityRole="button" accessibilityLabel={tr('Close')} onPress={() => (tap(), closeStories('x'))} style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}>
                 <GIcon name="x" size={20} color="#000000" />
               </Pressable>
             )}
@@ -195,17 +194,17 @@ function Viewer({ list, opts }: { list: Story[]; opts: Opts }) {
           {/* text */}
           <View pointerEvents="box-none" style={{ paddingHorizontal: 22, paddingBottom: 22 }}>
             <Txt s={34} w={8} c={fg} lh={1.12} ls={-0.8}>
-              {s.title}
+              {tr(s.title)}
             </Txt>
             {s.chip ? (
               <View pointerEvents="none" style={{ alignSelf: 'flex-start', marginTop: 14, paddingHorizontal: 14, height: 30, borderRadius: 15, backgroundColor: s.dark ? 'rgba(0,0,0,.12)' : 'rgba(0,0,0,.25)', justifyContent: 'center' }}>
                 <Txt s={13} w={8} c={fg}>
-                  {s.chip}
+                  {tr(s.chip)}
                 </Txt>
               </View>
             ) : null}
             <Txt s={16} w={6} c={sub} lh={1.4} style={{ marginTop: 12 }}>
-              {s.text}
+              {tr(s.text)}
             </Txt>
             {s.cta ? (
               <Pressable
@@ -220,7 +219,7 @@ function Viewer({ list, opts }: { list: Story[]; opts: Opts }) {
                 style={({ pressed }) => ({ marginTop: 20, height: 56, borderRadius: 28, backgroundColor: s.dark ? '#000' : RED, alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.97 : 1 }] })}
               >
                 <Txt s={16} w={8} c="#ffffff">
-                  {s.cta}
+                  {tr(s.cta)}
                 </Txt>
               </Pressable>
             ) : null}
@@ -228,9 +227,7 @@ function Viewer({ list, opts }: { list: Story[]; opts: Opts }) {
         </View>
         {/* bottom strip */}
         <View style={[rowB, { position: 'absolute', left: 22, right: 22, bottom: ins.bottom + 14, height: 44 }]}>
-          <Txt s={13} c="rgba(255,255,255,.6)">
-            {i + 1} of {list.length}
-          </Txt>
+          <Txt s={13} c="rgba(255,255,255,.6)">{tr('{x} of {length}', { x: i + 1, length: list.length })}</Txt>
           <View style={[row, { gap: 6 }]}>
             {list.slice(0, 3).map((x, k) => (
               <View key={x.key} style={{ width: 28, height: 36, marginLeft: k ? -14 : 0, borderRadius: 8, borderWidth: 1.5, borderColor: '#000', overflow: 'hidden', transform: [{ rotate: `${(k - 1) * 8}deg` }] }}>

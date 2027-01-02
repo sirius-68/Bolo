@@ -8,6 +8,7 @@ import { GIcon } from '../src/g/icons';
 import { openSignIn } from '../src/g/signin';
 import { useG } from '../src/g/theme';
 import { Big, Link, Lockup, Screen, T } from '../src/g/ui';
+import { isFr, setLang, tr } from '../src/logic/lang';
 
 /** The opening screen: what getit is, in one look, and one button. Looking needs no account. */
 export default function Intro() {
@@ -21,35 +22,31 @@ export default function Intro() {
   };
   return (
     <Screen style={{ paddingHorizontal: 24, paddingBottom: 28 + ins.bottom }}>
-      <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
-        <Link testID="intro-signin" title="Sign in" onPress={() => openSignIn({ then: () => router.replace('/find' as any) })} />
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+        <Link testID="intro-lang" title={isFr() ? 'English' : 'Français'} color={t.muted} onPress={() => setLang(isFr() ? 'en' : 'fr')} />
+        <Link testID="intro-signin" title={tr('Sign in')} onPress={() => openSignIn({ then: () => router.replace('/find' as any) })} />
       </View>
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 32 }}>
         <View style={{ marginBottom: 40 }}>
           <Lockup mark={92} word={74} gap={16} />
         </View>
-        <T s={31} w={8} lh={1.15} ls={-0.8} center style={{ paddingHorizontal: 6 }}>
-          Find a good worker{'\n'}in seconds
-        </T>
+        <T s={31} w={8} lh={1.15} ls={-0.8} center style={{ paddingHorizontal: 6 }}>{tr('Find a good worker\nin seconds')}</T>
         <T s={17} w={7} lh={1.45} center style={{ maxWidth: 310, marginTop: 20 }}>
-          Leaky tap? Torn dress? Lights out?{'\n'}
-          <T s={17} w={8} lh={1.45} c={t.accent}>
-            Just say it, and getit.
-          </T>
+          {tr('Leaky tap? Torn dress? Lights out?')}
+          {'\n'}
+          <T s={17} w={8} lh={1.45} c={t.accent}>{tr('Just say it, and getit.')}</T>
         </T>
       </View>
       <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start', marginBottom: 18 }}>
         <View style={{ marginTop: 1 }}>
           <GIcon name="shield" size={20} color={t.muted} />
         </View>
-        <T s={13} lh={1.5} c={t.muted} style={{ flex: 1 }}>
-          No account needed to look. getit uses your area to show people near you, and asks for your number only when you contact someone.
-        </T>
+        <T s={13} lh={1.5} c={t.muted} style={{ flex: 1 }}>{tr('No account needed to look. getit uses your area to show people near you, and asks for your number only when you contact someone.')}</T>
       </View>
-      <Big testID="intro-continue" title="Continue" onPress={start} />
+      <Big testID="intro-continue" title={tr('Continue')} onPress={start} />
       <Link
         testID="intro-work"
-        title="I offer a skill · get work"
+        title={tr('I offer a skill · get work')}
         color={t.text}
         h={48}
         style={{ marginTop: 8 }}

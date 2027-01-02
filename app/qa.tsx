@@ -26,13 +26,14 @@ export default function Qa() {
       if (LIVE || !p.email || !p.password) return router.replace('/find' as any);
       if (!db.loggedIn) {
         const r = await signUp(String(p.email), String(p.password), { name: String(p.name || 'Tour') });
-        if (r.error && /already|registered|exists/i.test(r.error)) {
+        if (r.error && /already|registered|exists|existe/i.test(r.error)) {
           const e = await signIn(String(p.email), String(p.password));
           if (e) return setNote(e);
         } else if (r.error) return setNote(r.error);
         if (!db.user.name) db.user.name = String(p.name || 'Tour');
         db.user.contact = db.user.contact || String(p.email);
-        startApp(false);
+        // (as in the real sign-in: no hello on the way to "You’re on getit")
+        startApp(false, hasWorkerDraft());
         bump();
       }
       markStarted();

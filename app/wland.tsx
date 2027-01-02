@@ -10,6 +10,7 @@ import { GIcon } from '../src/g/icons';
 import { useG } from '../src/g/theme';
 import { Big, Link, Lockup, Round, Screen, T } from '../src/g/ui';
 import { openSignIn } from '../src/g/signin';
+import { tr } from '../src/logic/lang';
 
 const POINTS: [string, string][] = [
   ['Free to join', 'getit takes nothing from what you earn.'],
@@ -37,17 +38,13 @@ export default function WorkerStart() {
   return (
     <Screen style={{ paddingHorizontal: 24, paddingBottom: 28 + ins.bottom }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Round icon="back" label="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/intro' as any))} />
-        {db.loggedIn ? <View /> : <Link testID="wland-signin" title="Sign in" onPress={() => openSignIn({ work: true, then: () => router.replace('/find' as any) })} />}
+        <Round icon="back" label={tr('Back')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/intro' as any))} />
+        {db.loggedIn ? <View /> : <Link testID="wland-signin" title={tr('Sign in')} onPress={() => openSignIn({ work: true, then: () => router.replace('/find' as any) })} />}
       </View>
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
         <Lockup mark={80} word={64} gap={14} />
-        <T s={31} w={8} lh={1.15} ls={-0.8} center style={{ marginTop: 32, marginBottom: 8 }}>
-          Get work near you
-        </T>
-        <T s={15} lh={1.5} c={t.muted} center style={{ maxWidth: 300 }}>
-          People near you need help every day. Be the one they call.
-        </T>
+        <T s={31} w={8} lh={1.15} ls={-0.8} center style={{ marginTop: 32, marginBottom: 8 }}>{tr('Get work near you')}</T>
+        <T s={15} lh={1.5} c={t.muted} center style={{ maxWidth: 300 }}>{tr('People near you need help every day. Be the one they call.')}</T>
       </View>
       <View style={{ gap: 14, marginBottom: 24 }}>
         {POINTS.map(([title, sub]) => (
@@ -57,16 +54,16 @@ export default function WorkerStart() {
             </View>
             <View style={{ flex: 1, gap: 1 }}>
               <T s={15} w={8}>
-                {title}
+                {tr(title)}
               </T>
               <T s={13} c={t.muted}>
-                {sub}
+                {tr(sub)}
               </T>
             </View>
           </View>
         ))}
       </View>
-      <Big testID="wland-start" title="Start" onPress={start} />
+      <Big testID="wland-start" title={tr('Start')} onPress={start} />
     </Screen>
   );
 }

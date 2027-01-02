@@ -10,6 +10,7 @@ import { db } from '../data/db';
 import { supabase } from '../lib/supabase';
 import { convRow, goFrom, myBizOf, notifBusiness, refreshChats, refreshNotifs, setNotifRead } from './server';
 import { isW } from './core';
+import { isFr, onLang, tr } from './lang';
 
 /** The native module (missing in Expo Go and on the web): push is simply off without it. */
 const N: any = (() => {
@@ -69,7 +70,7 @@ export async function clearCallPopups() {
     for (const n of shown) {
       const c = n?.request?.content || {};
       const id = String(n?.request?.identifier || '');
-      const ringing = payload(n).type === 'call' || (/tag=calls(%3A|:)/i.test(id) && /^incoming /i.test(String(c.body || '')));
+      const ringing = payload(n).type === 'call' || (/tag=calls(%3A|:)/i.test(id) && /^(incoming |appel (vidéo )?entrant)/i.test(String(c.body || '')));
       if (ringing) await N.dismissNotificationAsync(n.request.identifier);
     }
   } catch {}
@@ -79,32 +80,32 @@ export const pushReady = () => !!myToken;
 
 async function channels() {
   await N.setNotificationChannelAsync('messages', {
-    name: 'Messages and updates',
+    name: tr('Messages and updates'),
     importance: N.AndroidImportance.HIGH,
     vibrationPattern: [0, 200, 120, 200],
-    lightColor: '#f6ee5c',
+    lightColor: '#ff3b1f',
     lockscreenVisibility: N.AndroidNotificationVisibility?.PRIVATE,
   });
   await N.setNotificationChannelAsync('calls', {
-    name: 'Calls',
+    name: tr('Calls'),
     importance: N.AndroidImportance.MAX,
     sound: 'default',
     vibrationPattern: [0, 700, 500, 700, 500, 700],
-    lightColor: '#f6ee5c',
+    lightColor: '#ff3b1f',
     lockscreenVisibility: N.AndroidNotificationVisibility?.PUBLIC,
     bypassDnd: false,
   });
   // Incoming calls while getit is closed: a real ringtone (30 seconds) and a long vibration, on the lock screen too.
   // A channel keeps the sound it was created with, so this is a new one next to the older "Calls".
   await N.setNotificationChannelAsync('ring', {
-    name: 'Incoming calls',
-    description: 'Rings when someone calls you and getit is closed',
+    name: tr('Incoming calls'),
+    description: tr('Rings when someone calls you and getit is closed'),
     importance: N.AndroidImportance.MAX,
     sound: 'bolo_ring.mp3',
     audioAttributes: { usage: N.AndroidAudioUsage?.NOTIFICATION_RINGTONE, contentType: N.AndroidAudioContentType?.SONIFICATION },
     vibrationPattern: [0, 900, 600, 900, 600, 900, 600, 900, 600, 900],
     enableVibrate: true,
-    lightColor: '#f6ee5c',
+    lightColor: '#ff3b1f',
     lockscreenVisibility: N.AndroidNotificationVisibility?.PUBLIC,
     bypassDnd: false,
   });
@@ -161,11 +162,14 @@ function wire() {
   });
 }
 
+onLang(() => {
+  if (myToken && db.uid) void save(myToken);
+});
 async function save(token: string) {
   myToken = token;
   // what this phone can do with a call, for the server: "r1" it has the ringing channel, "r2" it rings by itself
   // (full screen on the lock screen) when the call comes as data
-  const version = `${Constants.expoConfig?.version || '1.0.0'}${BUILD ? ' (' + BUILD + ')' : ''} r1 r2`;
+  const version = `${Constants.expoConfig?.version || '1.0.0'}${BUILD ? ' (' + BUILD + ')' : ''} r1 r2${isFr() ? ' fr' : ''}`; // "fr": its pop-ups are in French
   const { error } = await supabase.rpc('register_push_token', { p_token: token, p_platform: 'android', p_version: version });
   if (error) console.warn('getit: push register failed', error.message);
 }

@@ -10,6 +10,8 @@ import { db, MyBiz } from '../data/db';
 import { bump, subscribe } from './live';
 import { fill } from './persist';
 import { madeUpService } from './core';
+import { lang, tr } from './lang';
+import { myCountry } from './money';
 
 const digits = (s: string) => (s || '').replace(/\D/g, '');
 /** Cameroon numbers in E.164 (+2376XXXXXXXX). */
@@ -24,18 +26,18 @@ export function friendly(e: any): string {
   const raw = typeof e === 'string' ? e : typeof e?.message === 'string' ? e.message : '';
   const status = Number(e?.status || e?.context?.status || 0);
   const m = raw.toLowerCase();
-  if (m.includes('sending confirmation') || m.includes('sending recovery') || m.includes('sending magic') || m.includes('error sending')) return 'We couldn’t send the code email just now. Please try again in a few minutes.';
-  if (m.includes('posts_text_len') || m.includes('pg_column_size') || m.includes('_data_check')) return 'That text is longer than we can save right now. Shorten it a little and try again.';
-  if (m.includes('network') || m.includes('fetch') || m.includes('timeout')) return 'No internet connection. Check your data or Wi‑Fi and try again.';
-  if (m.includes('invalid login')) return 'Wrong phone/email or password.';
-  if (m.includes('already registered') || m.includes('already been registered') || m.includes('already exists')) return 'An account with this phone or email already exists. Log in instead.';
-  if (m.includes('sms') || m.includes('phone provider') || m.includes('phone signups are disabled') || m.includes('unsupported phone')) return 'Phone codes aren’t switched on yet. Please use your email for now.';
-  if (m.includes('expired') || (m.includes('invalid') && m.includes('otp')) || m.includes('token has expired or is invalid')) return 'That code is wrong or has expired. Try again or send a new one.';
-  if (status === 429 || m.includes('rate limit') || m.includes('too many') || m.includes('security purposes')) return 'Too many attempts. Wait a minute and try again.';
-  if (m.includes('email not confirmed')) return 'Confirm your email first. We sent you a code.';
-  if (m.includes('password') && m.includes('6')) return 'Use a longer password (at least 8 characters).';
-  if (status >= 500 || !raw || raw.trim().startsWith('{') || raw.length > 160) return 'Something went wrong on our side. Please try again in a few minutes.';
-  return raw;
+  if (m.includes('sending confirmation') || m.includes('sending recovery') || m.includes('sending magic') || m.includes('error sending')) return tr('We couldn’t send the code email just now. Please try again in a few minutes.');
+  if (m.includes('posts_text_len') || m.includes('pg_column_size') || m.includes('_data_check')) return tr('That text is longer than we can save right now. Shorten it a little and try again.');
+  if (m.includes('network') || m.includes('fetch') || m.includes('timeout')) return tr('No internet connection. Check your data or Wi‑Fi and try again.');
+  if (m.includes('invalid login')) return tr('Wrong phone/email or password.');
+  if (m.includes('already registered') || m.includes('already been registered') || m.includes('already exists')) return tr('An account with this phone or email already exists. Log in instead.');
+  if (m.includes('sms') || m.includes('phone provider') || m.includes('phone signups are disabled') || m.includes('unsupported phone')) return tr('Phone codes aren’t switched on yet. Please use your email for now.');
+  if (m.includes('expired') || (m.includes('invalid') && m.includes('otp')) || m.includes('token has expired or is invalid')) return tr('That code is wrong or has expired. Try again or send a new one.');
+  if (status === 429 || m.includes('rate limit') || m.includes('too many') || m.includes('security purposes')) return tr('Too many attempts. Wait a minute and try again.');
+  if (m.includes('email not confirmed')) return tr('Confirm your email first. We sent you a code.');
+  if (m.includes('password') && m.includes('6')) return tr('Use a longer password (at least 8 characters).');
+  if (status >= 500 || !raw || raw.trim().startsWith('{') || raw.length > 160) return tr('Something went wrong on our side. Please try again in a few minutes.');
+  return tr(raw.charAt(0).toUpperCase() + raw.slice(1));
 }
 
 /* ---------------------------------------------------------------- auth */
@@ -43,7 +45,7 @@ export function friendly(e: any): string {
 export async function signUp(contact: string, password: string, meta: { name: string; biz_only?: boolean }): Promise<{ needsCode: boolean; error?: string }> {
   try {
     // the getit team can pause new sign-ups for a while: say so plainly instead of a server error
-    if (!(await featureOn('signups'))) return { needsCode: false, error: 'New sign-ups are paused for a moment. Please try again later.' };
+    if (!(await featureOn('signups'))) return { needsCode: false, error: tr('New sign-ups are paused for a moment. Please try again later.') };
     const { data, error } = await supabase.auth.signUp({ ...(cred(contact) as any), password, options: { data: meta } });
     if (error) return { needsCode: false, error: friendly(error) };
     // Supabase returns a user with no identities when the email is already taken (to avoid leaking accounts).
@@ -339,7 +341,7 @@ function profilePayload() {
   };
 }
 function privatePayload() {
-  return { id: db.uid, contacts: db.PR.ct, cv: db.user.cv, prefs: { visible: db.PREF.visible, phoneAfterHire: db.PREF.phoneAfterHire, notif: db.PREF.notif, lang: db.PREF.lang, cityAuto: db.user.cityAuto !== false, country: db.user.country || undefined } };
+  return { id: db.uid, contacts: db.PR.ct, cv: db.user.cv, prefs: { visible: db.PREF.visible, phoneAfterHire: db.PREF.phoneAfterHire, notif: db.PREF.notif, lang: lang(), cityAuto: db.user.cityAuto !== false, country: db.user.country || undefined } };
 }
 function bizPayload(b: MyBiz) {
   return {
@@ -408,6 +410,12 @@ export async function push() {
       const { error } = await supabase.from('profiles_private').upsert(pv);
       if (!error) lastSent.private = vj;
     }
+    // the country my area is in: who sees me, and whose requests reach me, go by it
+    const land = db.user.country || (db.user.city ? myCountry() : null);
+    if (land && land !== lastSent.country) {
+      const { error } = await supabase.rpc('set_my_country', { p_country: land });
+      if (!error) lastSent.country = land;
+    }
     for (const b of db.BIZ.list) {
       if (!b.name.trim()) continue;
       if (isLocalPic(b.logo)) {
@@ -470,6 +478,22 @@ export function startSync() {
 }
 
 /* ---------------------------------------------------------------- your data (Settings) */
+/** Everything getit keeps about you, as a file to save or send. Returns what went wrong, or null. */
+export async function copyMyData(): Promise<string | null> {
+  try {
+    const { data, error } = await supabase.rpc('export_my_data');
+    if (error || !data) return friendly(error || 'nothing came back');
+    const f = new File(Paths.cache, 'getit-my-data.json');
+    if (f.exists) f.delete();
+    f.create();
+    f.write(JSON.stringify(data, null, 2));
+    // the phone's own sheet: save it, print it, or send it on
+    await require('expo-sharing').shareAsync(f.uri, { mimeType: 'application/json', dialogTitle: tr('A copy of my data') });
+    return null;
+  } catch (e) {
+    return friendly(e);
+  }
+}
 export async function deleteAccount(): Promise<string | null> {
   try {
     const { error } = await supabase.functions.invoke('delete-account', { method: 'POST' });
@@ -494,7 +518,7 @@ export async function updateRequired(platform: 'android' | 'ios', build: number)
     const { data } = await supabase.from('app_config').select('value').eq('key', 'min_version').maybeSingle();
     const v = data?.value as { android?: number; ios?: number; message?: string } | undefined;
     const min = Number(v?.[platform] || 0);
-    return build && min > build ? v?.message || 'A new version of getit is ready. Update to keep using the app.' : null;
+    return build && min > build ? v?.message || tr('A new version of getit is ready. Update to keep using the app.') : null;
   } catch {
     return null;
   }

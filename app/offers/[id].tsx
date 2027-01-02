@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLive } from '../../src/logic/live';
 import { P, fname, kmOf, postById } from '../../src/logic/core';
 import { refreshPosts } from '../../src/logic/server';
-import { amount, kmText, money, whenText } from '../../src/g/data';
+import { amount, kmText, money, whenKey, whenText } from '../../src/g/data';
 import { GIcon } from '../../src/g/icons';
 import { Kicker, Top } from '../../src/g/parts';
 import { openBook } from '../../src/g/sheets';
@@ -15,9 +15,10 @@ import { openChat } from '../../src/g/nav';
 import { RED, useG } from '../../src/g/theme';
 import { tap } from '../../src/g/touch';
 import { Big, Face, Round, T } from '../../src/g/ui';
+import { tr } from '../../src/logic/lang';
 
 type Sort = 'best' | 'price' | 'soon';
-const soon = (w: string) => (/now/i.test(w) ? 0 : /hour/i.test(w) ? 1 : /today/i.test(whenText(w)) ? 2 : /tomorrow/i.test(whenText(w)) ? 3 : 4);
+const soon = (w: string) => (/now/i.test(w) ? 0 : /hour/i.test(w) ? 1 : /today/i.test(whenKey(w)) ? 2 : /tomorrow/i.test(whenKey(w)) ? 3 : 4);
 
 export default function Offers() {
   useLive();
@@ -39,22 +40,22 @@ export default function Offers() {
         <Top />
         <View style={{ paddingTop: 14, paddingHorizontal: 20 }}>
           <Kicker>
-            {list.length} {list.length === 1 ? 'offer' : 'offers'}
+            {tr('{n} {offers}', { n: list.length, offers: list.length === 1 ? 'offer' : 'offers' })}
           </Kicker>
           <T s={28} w={8} lh={1.15} ls={-0.6} style={{ marginTop: 4, marginBottom: 2 }}>
-            {po?.title || 'Your request'}
+            {po?.title || tr('Your request')}
           </T>
           <T s={14} c="muted">
-            {list.length ? 'Pick one. You pay the worker directly.' : 'No offers yet. We’ll tell you the moment one arrives.'}
+            {list.length ? tr('Pick one. You pay the worker directly.') : tr('No offers yet. We’ll tell you the moment one arrives.')}
           </T>
         </View>
         {list.length > 1 ? (
           <View style={{ flexDirection: 'row', gap: 8, paddingTop: 16, paddingHorizontal: 20, paddingBottom: 4 }}>
             {(
               [
-                ['best', 'Best match'],
-                ['price', 'Lowest price'],
-                ['soon', 'Soonest'],
+                ['best', tr('Best match')],
+                ['price', tr('Lowest price')],
+                ['soon', tr('Soonest')],
               ] as [Sort, string][]
             ).map(([k, label]) => (
               <Pressable key={k} testID={`offers-sort-${k}`} accessibilityRole="button" accessibilityState={{ selected: sort === k }} onPress={() => (tap(), setSort(k))} style={{ height: 38, paddingHorizontal: 14, borderRadius: 19, borderWidth: 1, borderColor: sort === k ? RED : t.line, backgroundColor: sort === k ? RED : t.card, justifyContent: 'center' }}>
@@ -70,7 +71,7 @@ export default function Offers() {
             const f = fname(p.name);
             return (
               <View key={o.id || i} style={{ padding: 16, borderRadius: 24, backgroundColor: t.card, borderWidth: 1, borderColor: t.line }}>
-                <Pressable accessibilityRole="button" accessibilityLabel={`See ${p.name}’s profile`} onPress={() => (tap(), router.push(`/profile/${o.by}${po?.service ? `?service=${encodeURIComponent(po.service)}` : ''}` as any))} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                <Pressable accessibilityRole="button" accessibilityLabel={tr('See {name}’s profile', { name: p.name })} onPress={() => (tap(), router.push(`/profile/${o.by}${po?.service ? `?service=${encodeURIComponent(po.service)}` : ''}` as any))} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                   <Face name={p.name} photo={p.photo} size={52} />
                   <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
@@ -97,8 +98,8 @@ export default function Offers() {
                   </T>
                 </View>
                 <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
-                  <Big testID={`offer-accept-${i}`} h={48} title="Accept" style={{ flex: 1 }} onPress={() => openBook({ worker: o.by, need: po?.title || '', service: po?.service, postId: po!.id, offer: i })} />
-                  <Round testID={`offer-chat-${i}`} icon="chat" label={`Message ${f}`} size={48} plain bg={t.card2} onPress={() => openChat(o.by)} />
+                  <Big testID={`offer-accept-${i}`} h={48} title={tr('Book {f}', { f })} style={{ flex: 1 }} onPress={() => openBook({ worker: o.by, need: po?.title || '', service: po?.service, postId: po!.id, offer: i })} />
+                  <Round testID={`offer-chat-${i}`} icon="chat" label={tr('Message {f}', { f })} size={48} plain bg={t.card2} onPress={() => openChat(o.by)} />
                 </View>
               </View>
             );

@@ -7,6 +7,7 @@ import { GIcon, GIconName, Mark } from './icons';
 import { BRAND, RED, useG } from './theme';
 import { goBack, tap } from './touch';
 import { Round, T } from './ui';
+import { tr } from '../logic/lang';
 
 /** Two quiet rings behind a round centre (a tick, a calendar, the logo). `size` is the outer ring. */
 export function Halo({ size = 170, core = 80, children, color = RED }: { size?: number; core?: number; children?: ReactNode; color?: string }) {
@@ -112,7 +113,7 @@ export function Details({ rows, style, sheet }: { rows: [string, string | undefi
 export function Top({ close, onBack, right, title, pad = 20 }: { close?: boolean; onBack?: () => void; right?: ReactNode; title?: string; pad?: number }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: pad, minHeight: 44 }}>
-      <Round testID={close ? 'top-close' : 'top-back'} icon={close ? 'x' : 'back'} label={close ? 'Close' : 'Back'} onPress={onBack || goBack} />
+      <Round testID={close ? 'top-close' : 'top-back'} icon={close ? 'x' : 'back'} label={close ? tr('Close') : tr('Back')} onPress={onBack || goBack} />
       {title ? (
         <T s={16} w={8}>
           {title}
@@ -205,7 +206,7 @@ export function RadioRow({ label, on, onPress, testID }: { label: string; on: bo
     <Pressable testID={testID} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => (tap(), onPress())} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 54, paddingVertical: 6, paddingHorizontal: 2, borderBottomWidth: 1, borderBottomColor: t.line }}>
       <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: on ? RED : t.line, alignItems: 'center', justifyContent: 'center' }}>{on ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: RED }} /> : null}</View>
       <T s={15} w={7} style={{ flex: 1 }}>
-        {label}
+        {tr(label)}
       </T>
     </Pressable>
   );

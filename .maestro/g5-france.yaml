@@ -1,0 +1,350 @@
+appId: cm.bolo.app
+name: getit in French, in France, in euros (a plumber joins in Lyon, a client hands a request to getit with a budget, the plumber agrees, she books him)
+---
+# ---- a plumber joins, in French
+- launchApp:
+    clearState: true
+- runFlow: dismiss.yaml
+- extendedWaitUntil:
+    visible:
+      id: "intro-lang"
+    timeout: 40000
+- tapOn:
+    id: "intro-lang"
+- assertVisible: "Continuer"
+- takeScreenshot: f01-intro
+- tapOn:
+    id: "intro-work"
+- extendedWaitUntil:
+    visible:
+      id: "wland-start"
+    timeout: 10000
+- takeScreenshot: f02-worker-start
+- tapOn:
+    id: "wland-start"
+- extendedWaitUntil:
+    visible:
+      id: "w1-continue"
+    timeout: 10000
+- takeScreenshot: f03-skill
+- tapOn:
+    id: "w1-input"
+- inputText: "plomb"
+- hideKeyboard
+- tapOn:
+    id: "w1-Plumber"
+- assertVisible: "Plombier"
+- tapOn:
+    id: "w1-continue"
+- extendedWaitUntil:
+    visible:
+      id: "w2-continue"
+    timeout: 10000
+- tapOn:
+    id: "w2-go"
+- tapOn:
+    id: "w2-area"
+- runFlow: area-lyon.yaml
+- takeScreenshot: f04-area
+- tapOn:
+    id: "area-done"
+- waitForAnimationToEnd
+- takeScreenshot: f05-how
+- tapOn:
+    id: "w2-continue"
+- extendedWaitUntil:
+    visible:
+      id: "signin-send"
+    timeout: 10000
+- takeScreenshot: f06-signin
+- openLink: "getit://qa?email=${FR_WORK_EMAIL}&password=${TOUR_PASSWORD}&name=Luc%20Tour"
+- extendedWaitUntil:
+    visible:
+      id: "wdone-start"
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: f07-on-getit
+- tapOn:
+    id: "wdone-prices"
+- extendedWaitUntil:
+    visible:
+      id: "wprice-save"
+    timeout: 10000
+- tapOn:
+    id: "wsvc-0"
+- tapOn:
+    id: "wprice-0"
+- inputText: "40"
+- hideKeyboard
+- takeScreenshot: f08-prices
+- tapOn:
+    id: "wprice-save"
+- extendedWaitUntil:
+    visible:
+      id: "wdone-id"
+    timeout: 10000
+- tapOn:
+    id: "wdone-id"
+- waitForAnimationToEnd
+- takeScreenshot: f09-id-check
+- tapOn:
+    id: "top-back"
+- tapOn:
+    id: "wdone-start"
+- runFlow: home.yaml
+- waitForAnimationToEnd
+- runFlow: dismiss.yaml
+- assertVisible: "Vous êtes disponible"
+- takeScreenshot: f10-working-home
+# (a job can pop up at any moment here: say "not now" and tap again)
+- retry:
+    maxRetries: 3
+    commands:
+      - runFlow: dismiss.yaml
+      - tapOn:
+          id: "home-me"
+      - extendedWaitUntil:
+          visible:
+            id: "me-lang-fr"
+          timeout: 8000
+- takeScreenshot: f11-you
+# the language changes at once, both ways
+- tapOn:
+    id: "me-lang-en"
+- extendedWaitUntil:
+    visible: "Dark mode"
+    timeout: 8000
+- takeScreenshot: f12-you-in-english
+- tapOn:
+    id: "me-lang-fr"
+- extendedWaitUntil:
+    visible: "Mode sombre"
+    timeout: 8000
+- tapOn:
+    id: "me-account"
+- extendedWaitUntil:
+    visible:
+      id: "wprofile-prices"
+    timeout: 10000
+- takeScreenshot: f13-profile
+# ---- a client in Lyon hands her request to getit, with a budget in euros
+- launchApp:
+    clearState: true
+- runFlow: dismiss.yaml
+- extendedWaitUntil:
+    visible:
+      id: "intro-lang"
+    timeout: 40000
+- tapOn:
+    id: "intro-lang"
+- assertVisible: "Continuer"
+- openLink: "getit://qa?email=${FR_HIRE_EMAIL}&password=${TOUR_PASSWORD}&name=Anne%20Tour"
+- runFlow: home.yaml
+- waitForAnimationToEnd
+- runFlow: dismiss.yaml
+- tapOn:
+    id: "home-area"
+- runFlow: area-lyon.yaml
+- tapOn:
+    id: "area-done"
+- waitForAnimationToEnd
+- takeScreenshot: f20-client-home
+- runFlow: toneed.yaml
+- takeScreenshot: f21-needs
+- tapOn:
+    id: "need-Plumber"
+- extendedWaitUntil:
+    visible:
+      id: "workers-top"
+    timeout: 20000
+- waitForAnimationToEnd
+- takeScreenshot: f22-workers
+- tapOn:
+    id: "workers-top"
+- extendedWaitUntil:
+    visible:
+      id: "profile-call"
+    timeout: 10000
+- takeScreenshot: f23-profile
+- scrollUntilVisible:
+    element:
+      id: "profile-book"
+    direction: DOWN
+    timeout: 8000
+- takeScreenshot: f24-profile-bottom
+- back
+- extendedWaitUntil:
+    visible:
+      id: "workers-agent"
+    timeout: 10000
+- tapOn:
+    id: "workers-agent"
+- extendedWaitUntil:
+    visible:
+      id: "req-need"
+    timeout: 10000
+- tapOn:
+    id: "req-need"
+- eraseText: 40
+- inputText: "Evier ${RUN.slice(-4)}"
+- hideKeyboard
+- takeScreenshot: f25-request
+- scrollUntilVisible:
+    element:
+      id: "req-budget"
+    direction: DOWN
+    timeout: 8000
+- tapOn:
+    id: "req-budget"
+- inputText: "45"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "req-where-online"
+    direction: DOWN
+    timeout: 8000
+- takeScreenshot: f26-budget
+- tapOn:
+    id: "req-send"
+- extendedWaitUntil:
+    visible:
+      id: "agent-status"
+    timeout: 60000
+- waitForAnimationToEnd
+- assertVisible: ".*budget 45.€.*"
+- takeScreenshot: f27-agent-asking
+# ---- the plumber names 60 €, and agrees to 45 €
+- launchApp:
+    clearState: true
+- runFlow: dismiss.yaml
+- extendedWaitUntil:
+    visible:
+      id: "intro-lang"
+    timeout: 40000
+- tapOn:
+    id: "intro-lang"
+- openLink: "getit://qa?email=${FR_WORK_EMAIL}&password=${TOUR_PASSWORD}&name=Luc%20Tour"
+- runFlow: home.yaml
+- waitForAnimationToEnd
+- runFlow: dismiss.yaml
+- extendedWaitUntil:
+    visible: "Evier ${RUN.slice(-4)}.*"
+    timeout: 30000
+- retry:
+    maxRetries: 3
+    commands:
+      - runFlow: dismiss.yaml
+      - tapOn: "Evier ${RUN.slice(-4)}.*"
+      - extendedWaitUntil:
+          visible:
+            id: "wreq-price"
+          timeout: 15000
+- takeScreenshot: f30-request-seen
+- tapOn:
+    id: "wreq-price"
+- extendedWaitUntil:
+    visible:
+      id: "offer-send"
+    timeout: 10000
+- tapOn:
+    id: "offer-price"
+- inputText: "60"
+- hideKeyboard
+- assertVisible: "Envoyer 60.€"
+- takeScreenshot: f31-offer
+- tapOn:
+    id: "offer-send"
+- extendedWaitUntil:
+    visible:
+      id: "wsent-back"
+    timeout: 20000
+- waitForAnimationToEnd
+- takeScreenshot: f32-offer-sent
+- tapOn:
+    id: "wsent-back"
+- tapOn:
+    id: "tab-jobs"
+- tapOn: "Offres.*"
+- extendedWaitUntil:
+    visible: "Evier ${RUN.slice(-4)}.*"
+    timeout: 15000
+- tapOn: "Evier ${RUN.slice(-4)}.*"
+- extendedWaitUntil:
+    visible:
+      id: "wreq-ask"
+    timeout: 45000
+- assertVisible: "Est-ce possible à 45.€.*"
+- takeScreenshot: f33-can-you-do-it-for
+- tapOn:
+    id: "wreq-ask-yes"
+- extendedWaitUntil:
+    visible: "Votre offre.*45.€.*"
+    timeout: 30000
+- tapOn:
+    id: "top-back"
+- tapOn:
+    id: "tab-inbox"
+- tapOn: "Notifications.*"
+- waitForAnimationToEnd
+- takeScreenshot: f34-updates
+# ---- getit comes back with its pick, and she books him
+- launchApp:
+    clearState: true
+- runFlow: dismiss.yaml
+- extendedWaitUntil:
+    visible:
+      id: "intro-lang"
+    timeout: 40000
+- tapOn:
+    id: "intro-lang"
+- openLink: "getit://qa?email=${FR_HIRE_EMAIL}&password=${TOUR_PASSWORD}&name=Anne%20Tour"
+- runFlow: home.yaml
+- waitForAnimationToEnd
+- runFlow: dismiss.yaml
+- tapOn:
+    id: "tab-jobs"
+- extendedWaitUntil:
+    visible: "Evier ${RUN.slice(-4)}.*"
+    timeout: 30000
+- takeScreenshot: f40-client-jobs
+- tapOn: "Evier ${RUN.slice(-4)}.*"
+- extendedWaitUntil:
+    visible:
+      id: "agent-act-book"
+    timeout: 300000
+- waitForAnimationToEnd
+- assertVisible: "Meilleure offre.*45.€"
+- takeScreenshot: f41-pick
+- scrollUntilVisible:
+    element:
+      id: "agent-stop"
+    direction: DOWN
+    timeout: 8000
+- takeScreenshot: f42-what-getit-did
+- scrollUntilVisible:
+    element:
+      id: "agent-brief"
+    direction: UP
+    timeout: 8000
+- tapOn:
+    id: "agent-act-book"
+- extendedWaitUntil:
+    visible:
+      id: "book-ok"
+    timeout: 10000
+- takeScreenshot: f43-book
+- tapOn:
+    id: "book-ok"
+- extendedWaitUntil:
+    visible:
+      id: "tk-back"
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: f44-booked
+- tapOn:
+    id: "tk-chat"
+- extendedWaitUntil:
+    visible:
+      id: "chat-input"
+    timeout: 15000
+- takeScreenshot: f45-chat

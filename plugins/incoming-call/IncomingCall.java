@@ -28,8 +28,9 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.Locale;
 
-/** A call coming in while bolo is closed: the ringing notification, and the two questions the phone may ask the server. */
+/** A call coming in while getit is closed: the ringing notification, and the two questions the phone may ask the server. */
 public final class IncomingCall {
   private IncomingCall() {}
 
@@ -42,7 +43,7 @@ public final class IncomingCall {
   static final String ACTION_SHOW = "cm.bolo.app.call.SHOW";
   static final String ACTION_ACCEPT = "cm.bolo.app.call.ACCEPT";
   /** What the push carries about the call. */
-  static final String[] KEYS = {"call", "name", "kind", "tag", "pass", "photo"};
+  static final String[] KEYS = {"call", "name", "kind", "tag", "pass", "photo", "lang"};
   static final long RING_MS = 40000;
   private static final long[] BUZZ = {0, 900, 600, 900, 600, 900, 600, 900, 600, 900};
 
@@ -51,12 +52,19 @@ public final class IncomingCall {
     return v == null ? "" : v;
   }
 
+  /** The words of the call in the app's language, which the push carries (an older server doesn't: then the phone's own). */
+  static String say(Bundle d, String en, String fr) {
+    String lang = str(d, "lang");
+    if (lang.isEmpty()) lang = Locale.getDefault().getLanguage();
+    return "fr".equals(lang) ? fr : en;
+  }
+
   static String tag(Bundle d) {
     String t = str(d, "tag");
     return t.isEmpty() ? "call:" + str(d, "call") : t;
   }
 
-  /** Is bolo itself on screen right now (unlocked, screen on, the app in front)? Then the app rings, not the phone. */
+  /** Is getit itself on screen right now (unlocked, screen on, the app in front)? Then the app rings, not the phone. */
   static boolean inFront(Context c) {
     try {
       if (IncomingCallActivity.showing) return false;
@@ -95,7 +103,7 @@ public final class IncomingCall {
     return i;
   }
 
-  /** Opens bolo on the call (answering it when asked to). */
+  /** Opens getit on the call (answering it when asked to). */
   static Intent appIntent(Context c, String call, boolean answer) {
     Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("bolo://call?id=" + Uri.encode(call) + "&incoming=1" + (answer ? "&answer=1" : "")));
     i.setPackage(c.getPackageName());
@@ -113,10 +121,10 @@ public final class IncomingCall {
     return id != 0 ? Uri.parse("android.resource://" + c.getPackageName() + "/" + id) : RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE);
   }
 
-  private static void channel(Context c, NotificationManager nm) {
+  private static void channel(Context c, NotificationManager nm, Bundle d) {
     if (Build.VERSION.SDK_INT < 26 || nm.getNotificationChannel(CHANNEL) != null) return;
-    NotificationChannel ch = new NotificationChannel(CHANNEL, "Incoming calls", NotificationManager.IMPORTANCE_HIGH);
-    ch.setDescription("Rings when someone calls you and bolo is closed");
+    NotificationChannel ch = new NotificationChannel(CHANNEL, say(d, "Incoming calls", "Appels entrants"), NotificationManager.IMPORTANCE_HIGH);
+    ch.setDescription(say(d, "Rings when someone calls you and getit is closed", "Sonne quand quelqu’un vous appelle et que getit est fermé"));
     ch.enableVibration(true);
     ch.setVibrationPattern(BUZZ);
     ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
@@ -129,10 +137,14 @@ public final class IncomingCall {
     return new Notification.Builder(c);
   }
 
+  static String incoming(Bundle d) {
+    return "video".equals(str(d, "kind")) ? say(d, "Incoming video call", "Appel vidéo entrant") : say(d, "Incoming voice call", "Appel entrant");
+  }
+
   private static Notification build(Context c, Bundle d, boolean callStyle) {
     String call = str(d, "call");
-    String name = str(d, "name").isEmpty() ? "bolo" : str(d, "name");
-    String text = "video".equals(str(d, "kind")) ? "Incoming video call" : "Incoming voice call";
+    String name = str(d, "name").isEmpty() ? "getit" : str(d, "name");
+    String text = incoming(d);
     int code = call.hashCode();
     PendingIntent show = PendingIntent.getActivity(c, code, screen(c, d, false), flags());
     PendingIntent answer = PendingIntent.getActivity(c, code + 1, screen(c, d, true), flags());
@@ -154,7 +166,7 @@ public final class IncomingCall {
     b.setOngoing(true);
     b.setAutoCancel(false);
     b.setShowWhen(false);
-    b.setColor(0xFFF6EE5C);
+    b.setColor(0xFFFF3B1F);
     b.setContentIntent(show);
     b.setFullScreenIntent(show, true);
     b.addExtras(extras);
@@ -169,8 +181,8 @@ public final class IncomingCall {
       Person who = new Person.Builder().setName(name).setImportant(true).build();
       b.setStyle(Notification.CallStyle.forIncomingCall(who, decline, answer));
     } else {
-      b.addAction(new Notification.Action.Builder(0, "Decline", decline).build());
-      b.addAction(new Notification.Action.Builder(0, "Accept", answer).build());
+      b.addAction(new Notification.Action.Builder(0, say(d, "Decline", "Refuser"), decline).build());
+      b.addAction(new Notification.Action.Builder(0, say(d, "Accept", "Répondre"), answer).build());
     }
     Notification n = b.build();
     // keeps ringing until it is answered, declined or times out
@@ -183,7 +195,7 @@ public final class IncomingCall {
     NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
     if (nm == null || str(d, "call").isEmpty()) return;
     try {
-      channel(c, nm);
+      channel(c, nm, d);
       nm.notify(tag(d), 0, build(c, d, true));
     } catch (Throwable first) {
       Log.w(LOG, "call notification refused, trying the plain one", first);
@@ -252,12 +264,12 @@ public final class IncomingCall {
       Intent open = c.getPackageManager().getLaunchIntentForPackage(c.getPackageName());
       Notification.Builder b = builder(c, Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CHANNEL_MISSED) != null ? CHANNEL_MISSED : CHANNEL);
       b.setSmallIcon(icon(c));
-      b.setContentTitle(str(d, "name").isEmpty() ? "bolo" : str(d, "name"));
-      b.setContentText("video".equals(str(d, "kind")) ? "Missed video call" : "Missed voice call");
+      b.setContentTitle(str(d, "name").isEmpty() ? "getit" : str(d, "name"));
+      b.setContentText("video".equals(str(d, "kind")) ? say(d, "Missed video call", "Appel vidéo manqué") : say(d, "Missed voice call", "Appel manqué"));
       b.setCategory(Notification.CATEGORY_MISSED_CALL);
       b.setAutoCancel(true);
       b.setOnlyAlertOnce(true);
-      b.setColor(0xFFF6EE5C);
+      b.setColor(0xFFFF3B1F);
       if (open != null) b.setContentIntent(PendingIntent.getActivity(c, str(d, "call").hashCode() + 4, open, flags()));
       nm.notify(tag(d), 0, b.build());
     } catch (Throwable t) {
@@ -278,7 +290,7 @@ public final class IncomingCall {
   /**
    * Ask the server about this call with the one-time pass that came in the push: "call_state_token" (is it still
    * ringing?) or "decline_call_token". Returns the call's state, or null when the server could not be reached.
-   * Only ever talks to bolo's own server (the address built into the app). Never call this on the main thread.
+   * Only ever talks to getit's own server (the address built into the app). Never call this on the main thread.
    */
   static String rpc(Context c, Bundle d, String fn) {
     String api = meta(c, "bolo.api"), key = meta(c, "bolo.key"), pass = str(d, "pass"), call = str(d, "call");

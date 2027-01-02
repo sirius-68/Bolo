@@ -5,12 +5,13 @@ import { supabase } from '../lib/supabase';
 import { bump } from './live';
 import { friendly } from './remote';
 import { uuid } from './server';
+import { tr } from './lang';
 
 
 /** Upload the photos and ask getit to check them. Returns an error message, or null when sent. */
 export async function submitDocs(files: string[], kind: 'id' | 'business' | 'expert' = 'id', businessId?: string | null): Promise<string | null> {
   try {
-    if (!db.uid) return 'Sign in first';
+    if (!db.uid) return tr('Sign in first');
     const { File } = require('expo-file-system');
     const paths: string[] = [];
     for (const f of files.filter(Boolean)) {

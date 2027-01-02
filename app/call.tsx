@@ -17,6 +17,8 @@ import { openAfterCall } from '../src/g/sheets';
 import { working } from '../src/g/data';
 import { Face, T } from '../src/g/ui';
 import { BRAND, useG } from '../src/g/theme';
+import { tr } from '../src/logic/lang';
+import { topicText } from '../src/logic/when';
 
 const END = '#e5484d';
 const ANSWER = '#1f9d55';
@@ -115,7 +117,7 @@ export default function CallScreen() {
     if (answering.current || done.current) return;
     answering.current = true;
     if (await answerCall(id, true)) void join(call?.kind || CALLS[id]?.kind || 'voice');
-    else finish('Call ended', false);
+    else finish(tr('Call ended'), false);
   };
 
   /** Join the call's Agora channel with a pass from the server. */
@@ -127,12 +129,12 @@ export default function CallScreen() {
     if (Platform.OS === 'android') {
       // normally already allowed before the call started or was answered; this is the last safety net
       const mic = await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO).catch(() => true);
-      if (!mic && !(await callPermissions(kind))) return finish('Microphone is off', true);
+      if (!mic && !(await callPermissions(kind))) return finish(tr('Microphone is off'), true);
     }
     const pass = await callPass(id);
     if ('error' in pass) {
       toast(pass.error);
-      return finish('Couldn’t connect', true);
+      return finish(tr('Couldn’t connect'), true);
     }
     try {
       const engine = agora.createAgoraRtcEngine();
@@ -143,8 +145,8 @@ export default function CallScreen() {
           spoke.current = true;
           setPhase('live');
         },
-        onUserOffline: () => finish('Call ended', true),
-        onConnectionLost: () => finish('Connection lost', true),
+        onUserOffline: () => finish(tr('Call ended'), true),
+        onConnectionLost: () => finish(tr('Connection lost'), true),
         onError: (err: number) => console.warn('agora error', err),
       };
       engine.registerEventHandler(handler.current);
@@ -165,7 +167,7 @@ export default function CallScreen() {
       eng.current = engine;
     } catch (e) {
       console.warn(e);
-      finish('Couldn’t connect', true);
+      finish(tr('Couldn’t connect'), true);
     }
   };
 
@@ -185,28 +187,28 @@ export default function CallScreen() {
     (async () => {
       const c = CALLS[id] || (await loadCall(id));
       if (!alive) return;
-      if (!c) return finish('Call not found', false);
+      if (!c) return finish(tr('Call not found'), false);
       setCall(c);
       if (c.status === 'ringing') setPhase(c.callee_id === db.uid ? 'incoming' : 'calling');
       else if (c.status === 'accepted') void join(c.kind);
-      else finish('Call ended', false);
+      else finish(tr('Call ended'), false);
     })();
     const off = onCall((c) => {
       if (c.id !== id) return;
       setCall(c);
       if (c.status === 'accepted' && !incoming) void join(c.kind);
       // the same account answered on another phone: this one stops ringing and steps aside (it must not hang up their call)
-      if (c.status === 'accepted' && incoming && !answering.current && !joined.current) finish('Answered on another device', false);
-      if (c.status === 'declined') finish('Declined', false);
-      if (c.status === 'missed') finish(incoming ? 'Missed call' : 'No answer', false);
-      if (c.status === 'ended') finish('Call ended', false);
+      if (c.status === 'accepted' && incoming && !answering.current && !joined.current) finish(tr('Answered on another device'), false);
+      if (c.status === 'declined') finish(tr('Declined'), false);
+      if (c.status === 'missed') finish(incoming ? tr('Missed call') : tr('No answer'), false);
+      if (c.status === 'ended') finish(tr('Call ended'), false);
     });
     return () => {
       alive = false;
       off();
       leaveCallScreen(id);
       // leaving the screen hangs up
-      if (!done.current) finish('Call ended', true, false);
+      if (!done.current) finish(tr('Call ended'), true, false);
       setActiveCall(null, id);
       stopRing();
     };
@@ -229,7 +231,7 @@ export default function CallScreen() {
   // nobody answers: give up after 45 seconds
   useEffect(() => {
     if (phase !== 'calling' && phase !== 'incoming') return;
-    const x = setTimeout(() => finish(phase === 'calling' ? 'No answer' : 'Missed call', true), RING_LIMIT);
+    const x = setTimeout(() => finish(phase === 'calling' ? tr('No answer') : tr('Missed call'), true), RING_LIMIT);
     return () => clearTimeout(x);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase]);
@@ -249,7 +251,7 @@ export default function CallScreen() {
   }, [phase, id]);
 
   const status =
-    phase === 'incoming' ? (video ? 'Video call for you' : 'Calling you') : phase === 'calling' ? 'Ringing…' : phase === 'connecting' ? 'Connecting…' : phase === 'live' ? `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}` : phase === 'ended' ? endText : '';
+    phase === 'incoming' ? (video ? tr('Video call for you') : tr('Calling you')) : phase === 'calling' ? tr('Ringing…') : phase === 'connecting' ? tr('Connecting…') : phase === 'live' ? `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}` : phase === 'ended' ? endText : '';
   const Surface = agora?.RtcSurfaceView;
   const showRemote = video && phase === 'live' && remote != null && Surface;
   const showLocal = video && (phase === 'connecting' || phase === 'live') && !camOff && Surface;
@@ -258,7 +260,8 @@ export default function CallScreen() {
   const over = !!showRemote;
   const ink = over ? '#ffffff' : t.text;
   const soft = over ? 'rgba(255, 255, 255, 0.8)' : t.muted;
-  const topic = other ? THREADS()[other]?.job : '';
+  const about = other ? THREADS()[other]?.job : '';
+  const topic = about ? topicText(about) : '';
   const ringing = phase === 'calling' || phase === 'incoming';
 
   const Ctl = ({ icon, label, on, onPress, fill, big, turn, testID }: { icon: GIconName; label: string; on?: boolean; onPress: () => void; fill?: string; big?: boolean; turn?: boolean; testID?: string }) => {
@@ -296,7 +299,7 @@ export default function CallScreen() {
       {!showRemote ? (
         <View style={{ flex: 1, alignItems: 'center', paddingTop: ins.top + 48, paddingHorizontal: 24 }}>
           <T s={14} w={7} c={t.muted} center>
-            {phase === 'incoming' ? 'Incoming getit call' : 'getit call · your number stays private'}
+            {phase === 'incoming' ? tr('Incoming getit call') : tr('getit call · your number stays private')}
           </T>
           <View style={{ width: 260, height: 260, alignItems: 'center', justifyContent: 'center', marginTop: 24 }}>
             <Rings on={ringing} />
@@ -310,9 +313,7 @@ export default function CallScreen() {
           </T>
           {topic ? (
             <View style={{ alignSelf: 'stretch', marginTop: 26, paddingVertical: 14, paddingHorizontal: 16, borderRadius: 20, backgroundColor: t.card, borderWidth: 1, borderColor: t.line }}>
-              <T s={12} w={7} c={t.muted}>
-                About
-              </T>
+              <T s={12} w={7} c={t.muted}>{tr('About')}</T>
               <T s={16} w={7} lines={2} style={{ marginTop: 4 }}>
                 {topic}
               </T>
@@ -333,14 +334,14 @@ export default function CallScreen() {
       <View style={{ position: 'absolute', left: 0, right: 0, bottom: ins.bottom + 44, flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-start', gap: phase === 'incoming' ? 90 : video ? 14 : 34 }}>
         {phase === 'incoming' ? (
           <>
-            <Ctl testID="call-decline" icon="phone" turn big label="Decline" fill={END} onPress={() => (answerCall(id, false), finish('Declined', false))} />
-            <Ctl testID="call-accept" icon={video ? 'video' : 'phone'} big label="Answer" fill={ANSWER} onPress={accept} />
+            <Ctl testID="call-decline" icon="phone" turn big label={tr('Decline')} fill={END} onPress={() => (answerCall(id, false), finish(tr('Declined'), false))} />
+            <Ctl testID="call-accept" icon={video ? 'video' : 'phone'} big label={tr('Answer')} fill={ANSWER} onPress={accept} />
           </>
         ) : phase === 'ended' ? null : video ? (
           <>
             <Ctl
               icon={muted ? 'mute' : 'mic'}
-              label={muted ? 'Unmute' : 'Mute'}
+              label={muted ? tr('Unmute') : tr('Mute')}
               on={muted}
               onPress={() => {
                 eng.current?.muteLocalAudioStream(!muted);
@@ -349,31 +350,31 @@ export default function CallScreen() {
             />
             <Ctl
               icon="video"
-              label={camOff ? 'Camera on' : 'Camera off'}
+              label={camOff ? tr('Camera on') : tr('Camera off')}
               on={camOff}
               onPress={() => {
                 eng.current?.enableLocalVideo(camOff);
                 setCamOff(!camOff);
               }}
             />
-            <Ctl testID="call-end" icon="phone" turn big label="End" fill={END} onPress={() => finish('Call ended', true)} />
-            <Ctl icon="flip" label="Flip" onPress={() => eng.current?.switchCamera()} />
+            <Ctl testID="call-end" icon="phone" turn big label={tr('End')} fill={END} onPress={() => finish(tr('Call ended'), true)} />
+            <Ctl icon="flip" label={tr('Flip')} onPress={() => eng.current?.switchCamera()} />
           </>
         ) : (
           <>
             <Ctl
               icon="speaker"
-              label="Speaker"
+              label={tr('Speaker')}
               on={speaker}
               onPress={() => {
                 eng.current?.setEnableSpeakerphone(!speaker);
                 setSpeaker(!speaker);
               }}
             />
-            <Ctl testID="call-end" icon="phone" turn big label="End" fill={END} onPress={() => finish('Call ended', true)} />
+            <Ctl testID="call-end" icon="phone" turn big label={tr('End')} fill={END} onPress={() => finish(tr('Call ended'), true)} />
             <Ctl
               icon={muted ? 'mute' : 'mic'}
-              label={muted ? 'Unmute' : 'Mute'}
+              label={muted ? tr('Unmute') : tr('Mute')}
               on={muted}
               onPress={() => {
                 eng.current?.muteLocalAudioStream(!muted);

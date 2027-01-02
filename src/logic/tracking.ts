@@ -7,6 +7,7 @@ import { supabase } from '../lib/supabase';
 import { toast } from '../g/notice';
 import { bump } from './live';
 import { haversine } from './server';
+import { tr } from './lang';
 
 /** Average city speed used for the arrival estimate (km/h): motorbike and car traffic. */
 const CITY_KMH = 22;
@@ -38,7 +39,7 @@ export async function startSharing(b: Booking, resume = false): Promise<number |
   try {
     const perm = resume ? await Location.getForegroundPermissionsAsync() : await Location.requestForegroundPermissionsAsync();
     if (!perm.granted) {
-      if (!resume) toast('Location is off: the client won’t see you on the map. You can turn it on in your phone settings.');
+      if (!resume) toast(tr('Location is off: the client won’t see you on the map. You can turn it on in your phone settings.'));
       return null;
     }
     // a GPS fix can take very long indoors: wait up to 10 seconds, then use the last known position
@@ -46,7 +47,7 @@ export async function startSharing(b: Booking, resume = false): Promise<number |
       (await Promise.race([Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }), new Promise<null>((r) => setTimeout(() => r(null), 10000))]).catch(() => null)) ||
       (await Location.getLastKnownPositionAsync().catch(() => null));
     if (!first) {
-      if (!resume) toast('Couldn’t get your location yet. The trip starts and the map follows when GPS is ready.');
+      if (!resume) toast(tr('Couldn’t get your location yet. The trip starts and the map follows when GPS is ready.'));
     }
     stopSharing();
     current = b.id;
@@ -63,7 +64,7 @@ export async function startSharing(b: Booking, resume = false): Promise<number |
     }, resume ? 0 : 1200);
     return first ? etaMin(b, [first.coords.longitude, first.coords.latitude]) : null;
   } catch {
-    if (!resume) toast('Couldn’t get your location. The trip starts without the map.');
+    if (!resume) toast(tr('Couldn’t get your location. The trip starts without the map.'));
     return null;
   }
 }

@@ -11,6 +11,7 @@ insert into auth.users (id, email, raw_user_meta_data) values
   ('b0000000-0000-0000-0000-0000000000b4', 'tom@test.getit', '{"name": "Tom A"}'),
   ('b0000000-0000-0000-0000-0000000000b5', 'uma@test.getit', '{"name": "Uma B"}'),
   ('b0000000-0000-0000-0000-0000000000b6', 'quinn@test.getit', '{"name": "Quinn Q"}');
+update public.profiles set city = 'Buea'; -- (a new account has no town until the person gives one)
 -- six plumbers in Buea. Paul and Sam say they do "Leak repair" (Paul from 5,000, Sam from 9,000); the others list
 -- no services. Mary is the closest, then Tom, then Uma. Quinn switched job alerts off.
 update public.profiles set skills = '{Plumber}', work_status = 'open', area = '{"ways": ["go"], "radius": 10}' where id::text like 'b0000000%';

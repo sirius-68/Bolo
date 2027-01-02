@@ -9,6 +9,7 @@ import { tap } from './touch';
 import { Weight } from './theme';
 import { GIcon, GIconName, Mark, Word } from './icons';
 import { BRAND, RED, ft, initials, pastel, useG } from './theme';
+import { tr } from '../logic/lang';
 
 /** A colour by its role ("muted", "accent", "text", "danger"), or any colour as written. */
 type Tone = 'muted' | 'accent' | 'text' | 'danger' | (string & {});
@@ -80,7 +81,6 @@ export function Big({
   icon,
   testID,
   style,
-  disabled,
   loading,
   h = 56,
   danger,
@@ -91,12 +91,11 @@ export function Big({
   icon?: GIconName;
   testID?: string;
   style?: StyleProp<ViewStyle>;
-  disabled?: boolean;
   loading?: boolean;
   h?: number;
   /** for something that can't be undone (cancel a job): the design's black-or-white button */
   danger?: boolean;
-  /** not ready yet (nothing picked): grey, and it does nothing */
+  /** not ready yet (nothing picked, nothing typed): grey, and it does nothing */
   quiet?: boolean;
 }) {
   const t = useG();
@@ -107,10 +106,10 @@ export function Big({
     <Pressable
       testID={testID}
       accessibilityRole="button"
-      accessibilityState={{ disabled: !!disabled, busy: !!loading }}
-      disabled={disabled || loading || quiet}
+      accessibilityState={{ disabled: !!quiet, busy: !!loading }}
+      disabled={loading || quiet}
       onPress={press}
-      style={({ pressed }) => [{ height: h, borderRadius: h / 2, backgroundColor: bg, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 22, opacity: disabled ? 0.4 : pressed ? 0.9 : 1 }, style]}
+      style={({ pressed }) => [{ height: h, borderRadius: h / 2, backgroundColor: bg, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 22, opacity: pressed ? 0.9 : 1 }, style]}
     >
       {loading ? <ActivityIndicator color={fg} /> : icon ? <GIcon name={icon} size={20} color={fg} /> : null}
       <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={ft(h >= 56 ? 16 : 15, 8, fg)}>
@@ -199,7 +198,7 @@ export function Chip({ label, on, onPress, testID }: { label: string; on?: boole
   return (
     <Pressable testID={testID} accessibilityRole="button" accessibilityState={{ selected: !!on }} onPress={() => (tap(), onPress?.())} style={({ pressed }) => ({ height: 40, paddingHorizontal: 14, borderRadius: 20, borderWidth: 1, borderColor: on ? RED : t.line, backgroundColor: on ? RED : t.card, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.8 : 1 })}>
       <Text maxFontSizeMultiplier={1.2} style={ft(14, 7, on ? '#ffffff' : t.text)}>
-        {label}
+        {tr(label)}
       </Text>
     </Pressable>
   );
@@ -224,15 +223,13 @@ export function StepBar({ on, total, onBack }: { on: number; total: number; onBa
   const t = useG();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-      <Round testID="step-back" icon="back" label="Back" onPress={onBack} />
-      <View accessible accessibilityLabel={`Step ${on} of ${total}`} style={{ flex: 1, flexDirection: 'row', gap: 6 }}>
+      <Round testID="step-back" icon="back" label={tr('Back')} onPress={onBack} />
+      <View accessible accessibilityLabel={tr('Step {on} of {total}', { on, total })} style={{ flex: 1, flexDirection: 'row', gap: 6 }}>
         {Array.from({ length: total }, (_, i) => (
           <View key={i} style={{ flex: 1, height: 5, borderRadius: 3, backgroundColor: i < on ? RED : t.line }} />
         ))}
       </View>
-      <Text maxFontSizeMultiplier={1.2} style={ft(13, 7, t.muted)}>
-        {on} of {total}
-      </Text>
+      <Text maxFontSizeMultiplier={1.2} style={ft(13, 7, t.muted)}>{tr('{on} of {total}', { on, total })}</Text>
     </View>
   );
 }
@@ -243,7 +240,7 @@ export function Pill({ label, on, onPress, testID }: { label: string; on?: boole
     <Pressable testID={testID} accessibilityRole="button" accessibilityState={{ selected: !!on }} onPress={() => (tap(), onPress?.())} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, height: 44, paddingHorizontal: 16, borderRadius: 22, borderWidth: 1, borderColor: on ? RED : t.line, backgroundColor: on ? RED : t.card, opacity: pressed ? 0.8 : 1 })}>
       {on ? <GIcon name="check" size={16} color="#ffffff" sw={2.6} /> : null}
       <Text maxFontSizeMultiplier={1.2} style={ft(15, 7, on ? '#ffffff' : t.text)}>
-        {label}
+        {tr(label)}
       </Text>
     </Pressable>
   );
@@ -454,7 +451,7 @@ export function GSheetHost() {
   return (
     <Modal transparent visible statusBarTranslucent animationType="none" onRequestClose={() => gsheet.close()}>
       <Animated.View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: t.scrim, opacity: y }}>
-        <Pressable accessibilityLabel="Close" style={{ flex: 1 }} onPress={() => gsheet.close()} />
+        <Pressable accessibilityLabel={tr('Close')} style={{ flex: 1 }} onPress={() => gsheet.close()} />
       </Animated.View>
       <Animated.View
         accessibilityViewIsModal

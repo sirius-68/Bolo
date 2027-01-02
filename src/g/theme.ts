@@ -2,6 +2,7 @@
 import { useSyncExternalStore } from 'react';
 import { Platform, TextStyle, ViewStyle } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { lang, onLang } from '../logic/lang';
 
 export type Weight = 5 | 6 | 7 | 8;
 /** One font file per weight (Android ignores fontWeight for custom fonts). */
@@ -93,13 +94,16 @@ export async function loadLook() {
 }
 const sub = (f: () => void) => {
   subs.add(f);
+  const off = onLang(f);
   return () => {
     subs.delete(f);
+    off();
   };
 };
-/** The current colours. Screens re-render when the look changes. */
+const seen = () => `${look} ${lang()}`;
+/** The current colours. Screens re-render when the look or the language changes. */
 export function useG(): Theme {
-  useSyncExternalStore(sub, getLook, getLook);
+  useSyncExternalStore(sub, seen, seen);
   return theme();
 }
 
